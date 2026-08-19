@@ -1,5 +1,5 @@
 /**
- * OASIS — Session list page.
+ * Pechu AI — Session list page.
  */
 
 import { useEffect, useState, useCallback } from "react";

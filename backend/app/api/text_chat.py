@@ -1,5 +1,5 @@
 """
-OASIS — WebSocket endpoint for text-based chat interviews.
+Pechu AI — WebSocket endpoint for text-based chat interviews.
 
 When an agent has modality="text", the frontend connects to:
     ws://host/ws/chat/{widget_key}?pid=<optional>
@@ -37,6 +37,7 @@ from app.realtime import publish_transcript_event
 from app.providers.catalog import resolve_llm_api_kind
 from app.providers.validate import validate_agent_pipeline_config
 from app.session_manager import register_session, unregister_session
+from app.websocket_security import require_browser_websocket_origin
 
 router = APIRouter()
 
@@ -503,6 +504,8 @@ async def text_chat_ws(
       Server → Client: { "type": "ended" }
       Server → Client: { "type": "error", "text": "..." }
     """
+    if not await require_browser_websocket_origin(websocket):
+        return
     await websocket.accept()
 
     # ── 1. Resolve agent ──────────────────────────────────────────

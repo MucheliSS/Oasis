@@ -1,5 +1,5 @@
 /**
- * OASIS — Toast notification component.
+ * Pechu AI — Toast notification component.
  *
  * Usage:
  *   const [toast, showToast] = useToast();

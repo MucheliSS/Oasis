@@ -8,9 +8,48 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
+from starlette.datastructures import Headers, QueryParams, URL
+from twilio.request_validator import RequestValidator
+
+from app.config import settings
 
 
 class TestTwilioEndpoints:
+    async def test_voice_webhook_rejects_invalid_signature(
+        self,
+        client: AsyncClient,
+        monkeypatch,
+    ):
+        monkeypatch.setattr(settings, "twilio_auth_token", "test-twilio-token")
+
+        resp = await client.post(
+            f"/api/twilio/voice/{uuid.uuid4()}",
+            data={"From": "+15559876543"},
+        )
+
+        assert resp.status_code == 403
+
+    async def test_voice_webhook_accepts_valid_signature(
+        self,
+        client: AsyncClient,
+        monkeypatch,
+    ):
+        token = "test-twilio-token"
+        monkeypatch.setattr(settings, "twilio_auth_token", token)
+        monkeypatch.setattr(settings, "public_base_url", "")
+        agent_id = str(uuid.uuid4())
+        url = f"http://test/api/twilio/voice/{agent_id}"
+        form = {"From": "+15559876543"}
+        signature = RequestValidator(token).compute_signature(url, form)
+
+        resp = await client.post(
+            f"/api/twilio/voice/{agent_id}",
+            data=form,
+            headers={"X-Twilio-Signature": signature},
+        )
+
+        assert resp.status_code == 200
+
     async def test_voice_webhook_active_agent(self, client: AsyncClient):
         """The voice webhook should return TwiML that connects to a WebSocket."""
         # Create a study and agent
@@ -155,3 +194,38 @@ class TestNormalizeE164:
         assert _normalize_e164("+1 (555) 123-4567") == "+15551234567"
         assert _normalize_e164("") == ""
         assert _normalize_e164(None) == ""
+
+
+class TestTwilioWebSocketSignature:
+    def test_valid_media_stream_signature(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from app.api.twilio import _twilio_websocket_signature_is_valid
+
+        token = "test-twilio-token"
+        url = "wss://api.example.org/ws/twilio/agent-id"
+        signature = RequestValidator(token).compute_signature(url, {})
+        websocket = SimpleNamespace(
+            url=URL(url),
+            headers=Headers({"x-twilio-signature": signature}),
+            query_params=QueryParams(),
+        )
+        monkeypatch.setattr(settings, "twilio_auth_token", token)
+        monkeypatch.setattr(settings, "public_base_url", "")
+
+        assert _twilio_websocket_signature_is_valid(websocket) is True
+
+    def test_missing_media_stream_signature_is_rejected(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from app.api.twilio import _twilio_websocket_signature_is_valid
+
+        websocket = SimpleNamespace(
+            url=URL("wss://api.example.org/ws/twilio/agent-id"),
+            headers=Headers(),
+            query_params=QueryParams(),
+        )
+        monkeypatch.setattr(settings, "twilio_auth_token", "test-twilio-token")
+        monkeypatch.setattr(settings, "public_base_url", "")
+
+        assert _twilio_websocket_signature_is_valid(websocket) is False

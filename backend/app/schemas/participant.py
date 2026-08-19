@@ -1,5 +1,5 @@
 """
-OASIS — Pydantic schemas for Participant Identifiers.
+Pechu AI — Pydantic schemas for Participant Identifiers.
 """
 
 from datetime import datetime

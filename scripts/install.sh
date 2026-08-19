@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # ============================================================
-#  OASIS - One-command Hetzner / Ubuntu installer
+#  Pechu - One-command Hetzner / Ubuntu installer
 # ============================================================
 #  Usage (on a fresh Ubuntu 22.04+ server, as root):
 #
-#      curl -fsSL https://raw.githubusercontent.com/oasis-surveys/oasis-platform/main/scripts/install.sh | bash
+#      curl -fsSLo /tmp/pechu-install.sh \
+#        https://raw.githubusercontent.com/MucheliSS/Oasis/main/scripts/install.sh
+#      less /tmp/pechu-install.sh
+#      sudo bash /tmp/pechu-install.sh
 #
 #  Or, if you've already cloned the repo:
 #
@@ -15,7 +18,7 @@
 #    2. Installs Docker + Docker Compose
 #    3. Configures UFW firewall (22, 80, 443)
 #    4. Installs fail2ban + unattended-upgrades
-#    5. Clones the OASIS repo to /opt/oasis (if not already present)
+#    5. Clones the Pechu repo to /opt/pechu (or reuses legacy /opt/oasis)
 #    6. Prompts for domain + OPENAI_API_KEY (or reuses existing .env)
 #    7. Generates random SECRET_KEY, POSTGRES_PASSWORD, AUTH_PASSWORD
 #    8. Configures the Caddyfile for the chosen domain
@@ -34,7 +37,7 @@ BLUE='\033[0;34m'
 BOLD='\033[1m'
 NC='\033[0m'
 
-log()    { printf "${BLUE}[oasis]${NC} %s\n" "$*"; }
+log()    { printf "${BLUE}[pechu]${NC} %s\n" "$*"; }
 ok()     { printf "${GREEN}[ ok ]${NC} %s\n" "$*"; }
 warn()   { printf "${YELLOW}[warn]${NC} %s\n" "$*"; }
 fail()   { printf "${RED}[fail]${NC} %s\n" "$*" >&2; exit 1; }
@@ -55,8 +58,23 @@ if [[ "$OS_ID" != "Ubuntu" ]]; then
     warn "This script is tested on Ubuntu. You're on $OS_ID $OS_VER. Proceed with caution."
 fi
 
-REPO_URL="https://github.com/oasis-surveys/oasis-platform.git"
-INSTALL_DIR="/opt/oasis"
+# PECHU_* names are primary for new installs. The OASIS_* fallbacks remain so
+# existing automation continues to work during the rename.
+REPO_URL_OVERRIDE="${PECHU_REPO_URL:-${OASIS_REPO_URL:-}}"
+REPO_URL="${REPO_URL_OVERRIDE:-https://github.com/MucheliSS/Oasis.git}"
+REPO_BRANCH="${PECHU_REPO_BRANCH:-${OASIS_REPO_BRANCH:-main}}"
+
+if [[ -n "${PECHU_DIR:-}" ]]; then
+    INSTALL_DIR="$PECHU_DIR"
+elif [[ -n "${OASIS_DIR:-}" ]]; then
+    INSTALL_DIR="$OASIS_DIR"
+elif [[ -d /opt/oasis/.git && ! -e /opt/pechu ]]; then
+    # Keep existing installs on their original path so Compose retains the
+    # oasis_* project/volume namespace and persistent data remains attached.
+    INSTALL_DIR="/opt/oasis"
+else
+    INSTALL_DIR="/opt/pechu"
+fi
 
 export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a
@@ -121,14 +139,31 @@ echo 'Unattended-Upgrade::Automatic-Reboot "false";' \
 ok "Hardening installed."
 
 # ── Step 6: Clone or update the repo ─────────────────────────
-header "6/9  Fetching OASIS source"
+header "6/9  Fetching Pechu source"
 if [[ -d "$INSTALL_DIR/.git" ]]; then
-    log "Repo already exists at $INSTALL_DIR. Pulling latest."
-    git -C "$INSTALL_DIR" fetch origin
-    git -C "$INSTALL_DIR" reset --hard origin/main
+    # Caddyfile is rendered from .env below. Refuse to erase any other tracked
+    # operator changes when re-running the installer on an existing checkout.
+    if ! git -C "$INSTALL_DIR" diff --quiet -- . ':(exclude)docker/Caddyfile' \
+       || ! git -C "$INSTALL_DIR" diff --cached --quiet -- . ':(exclude)docker/Caddyfile'; then
+        fail "Tracked local changes are present in $INSTALL_DIR. Commit or stash them before reinstalling."
+    fi
+
+    CURRENT_ORIGIN=$(git -C "$INSTALL_DIR" remote get-url origin 2>/dev/null || true)
+    if [[ -z "$REPO_URL_OVERRIDE" && -n "$CURRENT_ORIGIN" ]]; then
+        # Existing installations keep their configured remote unless an
+        # explicit PECHU_REPO_URL or legacy OASIS_REPO_URL override is supplied.
+        REPO_URL="$CURRENT_ORIGIN"
+    fi
+    log "Repo already exists at $INSTALL_DIR. Pulling latest from $REPO_URL."
+    if [[ "$CURRENT_ORIGIN" != "$REPO_URL" ]]; then
+        warn "Updating origin from ${CURRENT_ORIGIN:-<unset>} to $REPO_URL."
+        git -C "$INSTALL_DIR" remote set-url origin "$REPO_URL"
+    fi
+    git -C "$INSTALL_DIR" fetch origin "$REPO_BRANCH"
+    git -C "$INSTALL_DIR" reset --hard "origin/$REPO_BRANCH"
 else
-    log "Cloning to $INSTALL_DIR"
-    git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
+    log "Cloning $REPO_URL ($REPO_BRANCH) to $INSTALL_DIR"
+    git clone --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$INSTALL_DIR"
 fi
 cd "$INSTALL_DIR"
 ok "Source ready."
@@ -151,12 +186,12 @@ else
         warn "Couldn't auto-detect public IP."
         read -rp "Enter your server's public IP: " PUBLIC_IP
     fi
-    SSLIP_HOST="oasis.${PUBLIC_IP//./-}.sslip.io"
+    SSLIP_HOST="pechu.${PUBLIC_IP//./-}.sslip.io"
 
     # Domain prompt
     echo
-    echo "Enter the domain you want OASIS to run on."
-    echo "  - Real domain like  ${BOLD}oasis.example.com${NC}  (DNS A-record must point to $PUBLIC_IP)"
+    echo "Enter the domain you want Pechu to run on."
+    echo "  - Real domain like  ${BOLD}pechu.example.com${NC}  (DNS A-record must point to $PUBLIC_IP)"
     echo "  - Or just press Enter to use the free fallback: ${BOLD}$SSLIP_HOST${NC}"
     read -rp "Domain [$SSLIP_HOST]: " DOMAIN_INPUT
     DOMAIN_INPUT=${DOMAIN_INPUT:-$SSLIP_HOST}
@@ -183,7 +218,7 @@ else
 
     # Admin password
     echo
-    echo "Choose an admin password for the OASIS dashboard (or press Enter to auto-generate)."
+    echo "Choose an admin password for the Pechu dashboard (or press Enter to auto-generate)."
     read -rsp "AUTH_PASSWORD: " ADMIN_PASS; echo
     if [[ -z "$ADMIN_PASS" ]]; then
         ADMIN_PASS=$(openssl rand -hex 16)
@@ -215,9 +250,29 @@ fi
 # Read the final DOMAIN value back out (whether we just wrote it or it pre-existed)
 DOMAIN_FINAL=$(grep -E '^DOMAIN=' "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"')
 if [[ -z "$DOMAIN_FINAL" || "$DOMAIN_FINAL" == "localhost" ]]; then
-    warn "DOMAIN in .env is empty or 'localhost'."
-    warn "Caddy will not auto-issue an SSL cert. Edit .env and set DOMAIN to a real domain."
+    fail "DOMAIN in .env must be a public hostname so production HTTPS and origin checks can be configured."
 fi
+
+# Older .env files predate the production origin checks. Preserve explicit
+# values, but populate missing/blank entries from the verified Caddy hostname.
+ensure_env_setting() {
+    local key="$1"
+    local value="$2"
+    local current
+    current=$(grep -E "^${key}=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"' || true)
+    if [[ -n "$current" ]]; then
+        return
+    fi
+    if grep -q -E "^${key}=" "$ENV_FILE"; then
+        sed -i -E "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+    else
+        printf '\n%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+    fi
+}
+
+ensure_env_setting "CORS_ORIGINS" "https://$DOMAIN_FINAL"
+ensure_env_setting "PUBLIC_BASE_URL" "https://$DOMAIN_FINAL"
+chmod 600 "$ENV_FILE"
 
 # ── Step 8: Configure Caddy for the domain ───────────────────
 header "8/9  Configuring Caddy for $DOMAIN_FINAL"
@@ -248,7 +303,7 @@ docker compose ps
 
 echo
 ok "═══════════════════════════════════════════════════════════"
-ok "  OASIS is starting up."
+ok "  Pechu is starting up."
 ok "═══════════════════════════════════════════════════════════"
 echo
 if [[ -n "$DOMAIN_FINAL" && "$DOMAIN_FINAL" != "localhost" ]]; then
@@ -265,8 +320,10 @@ echo
 echo "  ${BOLD}Files & data on the server:${NC}"
 echo "    Code & config:   $INSTALL_DIR"
 echo "    Env / secrets:   $INSTALL_DIR/.env  (mode 600, owner-only)"
-echo "    Postgres data:   docker volume 'oasis_pgdata' (persists across restarts/updates)"
-echo "    Redis data:      docker volume 'oasis_redisdata'"
+COMPOSE_PROJECT_DEFAULT=$(basename "$INSTALL_DIR" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')
+COMPOSE_PROJECT="${COMPOSE_PROJECT_NAME:-$COMPOSE_PROJECT_DEFAULT}"
+echo "    Postgres data:   docker volume '${COMPOSE_PROJECT}_pgdata' (persists across restarts/updates)"
+echo "    Redis data:      docker volume '${COMPOSE_PROJECT}_redisdata'"
 echo
 echo "  ${BOLD}View / edit secrets:${NC}"
 echo "    cat   $INSTALL_DIR/.env       # show all env vars"

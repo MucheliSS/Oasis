@@ -1,5 +1,5 @@
 """
-OASIS — EngagementTurn model.
+Pechu AI — EngagementTurn model.
 
 One row per participant turn in a voice interview when the agent has
 engagement tracking enabled. Holds raw per-turn features plus a derived
@@ -9,10 +9,10 @@ interview itself.
 
 import uuid
 
-from sqlalchemy import Float, ForeignKey, Integer, JSON, String
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Float, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.db_types import json_type, string_type, uuid_type
 from app.models.base import Base
 
 
@@ -20,7 +20,7 @@ class EngagementTurn(Base):
     __tablename__ = "engagement_turns"
 
     session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("sessions.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
@@ -40,10 +40,10 @@ class EngagementTurn(Base):
 
     # ── Derived ──
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
-    label: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    label: Mapped[str | None] = mapped_column(string_type(16), nullable=True)
 
     # Room for signals not yet promoted to columns (per-turn flags, etc.).
-    extras: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    extras: Mapped[dict | None] = mapped_column(json_type(), nullable=True)
 
     session = relationship("Session", back_populates="engagement_turns")
 
@@ -54,7 +54,7 @@ class EngagementEvent(Base):
     __tablename__ = "engagement_events"
 
     session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("sessions.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
@@ -62,9 +62,9 @@ class EngagementEvent(Base):
 
     # The turn that triggered the event, if applicable.
     transcript_sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_type: Mapped[str] = mapped_column(string_type(64), nullable=False)
     score_at_event: Mapped[float | None] = mapped_column(Float, nullable=True)
-    payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    payload: Mapped[dict | None] = mapped_column(json_type(), nullable=True)
 
     session = relationship("Session", back_populates="engagement_events")
 
@@ -80,16 +80,16 @@ class AdaptiveAction(Base):
     __tablename__ = "adaptive_actions"
 
     session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("sessions.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
     transcript_sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    trigger: Mapped[str] = mapped_column(String(64), nullable=False)
-    action: Mapped[str] = mapped_column(String(64), nullable=False)
-    mode: Mapped[str] = mapped_column(String(16), nullable=False)
-    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    trigger: Mapped[str] = mapped_column(string_type(64), nullable=False)
+    action: Mapped[str] = mapped_column(string_type(64), nullable=False)
+    mode: Mapped[str] = mapped_column(string_type(16), nullable=False)
+    detail: Mapped[dict | None] = mapped_column(json_type(), nullable=True)
 
     session = relationship("Session", back_populates="adaptive_actions")

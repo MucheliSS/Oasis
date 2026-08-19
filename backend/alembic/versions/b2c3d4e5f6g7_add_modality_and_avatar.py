@@ -8,6 +8,8 @@ Create Date: 2026-03-14
 from alembic import op
 import sqlalchemy as sa
 
+from app.db_types import string_type
+
 revision = "b2c3d4e5f6g7"
 down_revision = "a1c2d3e4f5g6"
 branch_labels = None
@@ -29,7 +31,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "agents",
-        sa.Column("avatar", sa.String(50), nullable=True, server_default="neutral"),
+        sa.Column("avatar", string_type(50), nullable=True, server_default="neutral"),
     )
 
 

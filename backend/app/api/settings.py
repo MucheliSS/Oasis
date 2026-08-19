@@ -1,5 +1,5 @@
 """
-OASIS — Settings API endpoints.
+Pechu AI — Settings API endpoints.
 
 GET  /api/settings/keys       — List configured API keys (masked)
 PUT  /api/settings/keys       — Update API key overrides (stored in Redis)
@@ -24,10 +24,12 @@ from app.redis import get_redis
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 
-# Redis key for API key overrides
-_REDIS_KEY = "oasis:settings:api_keys"
-# Redis key for boolean flag overrides (data residency, etc.)
-_FLAGS_REDIS_KEY = "oasis:settings:flags"
+# Pechu uses a new Redis namespace while continuing to read the legacy hashes
+# so existing dashboard overrides survive a rolling upgrade.
+_REDIS_KEY = "pechu:settings:api_keys"
+_LEGACY_REDIS_KEY = "oasis:settings:api_keys"
+_FLAGS_REDIS_KEY = "pechu:settings:flags"
+_LEGACY_FLAGS_REDIS_KEY = "oasis:settings:flags"
 
 # Boolean feature flags exposed to the dashboard. Stored separately from API
 # keys so the keys flow can keep its masking behaviour.
@@ -36,6 +38,23 @@ _FLAG_FIELDS = {
 }
 
 _TRUTHY = {"1", "true", "yes", "on"}
+
+
+async def _hget_with_legacy(redis, current_key: str, legacy_key: str, field: str):
+    value = await redis.hget(current_key, field)
+    if value is not None and value != "":
+        return value
+    return await redis.hget(legacy_key, field)
+
+
+async def _hgetall_with_legacy(
+    redis,
+    current_key: str,
+    legacy_key: str,
+) -> dict[str, str]:
+    legacy_values = await redis.hgetall(legacy_key)
+    current_values = await redis.hgetall(current_key)
+    return {**legacy_values, **current_values}
 
 
 def _coerce_bool(value: object) -> bool:
@@ -138,7 +157,7 @@ async def get_effective_key(field: str) -> str:
     Dashboard overrides (Redis) take priority over .env values.
     """
     redis = await get_redis()
-    override = await redis.hget(_REDIS_KEY, field)
+    override = await _hget_with_legacy(redis, _REDIS_KEY, _LEGACY_REDIS_KEY, field)
     if override:
         return override
     return getattr(settings, field, "")
@@ -147,7 +166,7 @@ async def get_effective_key(field: str) -> str:
 async def _get_all_overrides() -> dict[str, str]:
     """Get all Redis-stored API key overrides."""
     redis = await get_redis()
-    return await redis.hgetall(_REDIS_KEY)
+    return await _hgetall_with_legacy(redis, _REDIS_KEY, _LEGACY_REDIS_KEY)
 
 
 @router.get("/keys", response_model=ApiKeysResponse)
@@ -199,6 +218,7 @@ async def update_api_keys(data: ApiKeyUpdate):
         if value == "":
             # Clear the override — fall back to .env
             await redis.hdel(_REDIS_KEY, field)
+            await redis.hdel(_LEGACY_REDIS_KEY, field)
             logger.info(f"Cleared API key override: {field}")
         else:
             await redis.hset(_REDIS_KEY, field, value)
@@ -239,7 +259,12 @@ class FlagsUpdate(BaseModel):
 async def get_effective_flag(field: str) -> bool:
     """Resolve a boolean flag: dashboard override (Redis) > .env value."""
     redis = await get_redis()
-    override = await redis.hget(_FLAGS_REDIS_KEY, field)
+    override = await _hget_with_legacy(
+        redis,
+        _FLAGS_REDIS_KEY,
+        _LEGACY_FLAGS_REDIS_KEY,
+        field,
+    )
     if override is not None and override != "":
         return _coerce_bool(override)
     return bool(getattr(settings, field, False))
@@ -249,7 +274,11 @@ async def get_effective_flag(field: str) -> bool:
 async def list_flags():
     """List all boolean feature flags with their status and source."""
     redis = await get_redis()
-    overrides = await redis.hgetall(_FLAGS_REDIS_KEY)
+    overrides = await _hgetall_with_legacy(
+        redis,
+        _FLAGS_REDIS_KEY,
+        _LEGACY_FLAGS_REDIS_KEY,
+    )
     out: list[FlagStatus] = []
 
     for field, env_var in _FLAG_FIELDS.items():
@@ -292,7 +321,8 @@ async def update_flags(data: FlagsUpdate):
 # ── Interview audio storage (local / S3) ─────────────────────────────────
 
 
-_AUDIO_STORAGE_REDIS_KEY = "oasis:settings:audio_storage"
+_AUDIO_STORAGE_REDIS_KEY = "pechu:settings:audio_storage"
+_LEGACY_AUDIO_STORAGE_REDIS_KEY = "oasis:settings:audio_storage"
 
 _AUDIO_STORAGE_FIELDS: dict[str, tuple[str, bool]] = {
     "audio_storage_backend": ("AUDIO_STORAGE_BACKEND", False),
@@ -335,7 +365,12 @@ async def get_effective_audio_setting(field: str) -> str:
     if field not in _AUDIO_STORAGE_FIELDS:
         return ""
     redis = await get_redis()
-    override = await redis.hget(_AUDIO_STORAGE_REDIS_KEY, field)
+    override = await _hget_with_legacy(
+        redis,
+        _AUDIO_STORAGE_REDIS_KEY,
+        _LEGACY_AUDIO_STORAGE_REDIS_KEY,
+        field,
+    )
     if override is not None and override != "":
         return override
     return str(getattr(settings, field, "") or "")
@@ -358,7 +393,11 @@ def _display_value(value: str, *, sensitive: bool) -> str:
 async def list_audio_storage_settings():
     """List interview audio storage settings (local path or S3)."""
     redis = await get_redis()
-    overrides = await redis.hgetall(_AUDIO_STORAGE_REDIS_KEY)
+    overrides = await _hgetall_with_legacy(
+        redis,
+        _AUDIO_STORAGE_REDIS_KEY,
+        _LEGACY_AUDIO_STORAGE_REDIS_KEY,
+    )
     out: list[AudioStorageSettingStatus] = []
 
     for field, (env_var, sensitive) in _AUDIO_STORAGE_FIELDS.items():
@@ -410,6 +449,7 @@ async def update_audio_storage_settings(data: AudioStorageUpdate):
 
         if value == "":
             await redis.hdel(_AUDIO_STORAGE_REDIS_KEY, field)
+            await redis.hdel(_LEGACY_AUDIO_STORAGE_REDIS_KEY, field)
             logger.info(f"Cleared audio storage override: {field}")
         else:
             await redis.hset(_AUDIO_STORAGE_REDIS_KEY, field, value)
@@ -421,7 +461,7 @@ async def update_audio_storage_settings(data: AudioStorageUpdate):
 # ── Provider capability catalog ──────────────────────────────────────────
 
 _SMOKE_RATE_LIMIT_SECONDS = 300
-_SMOKE_LOCK_KEY = "oasis:settings:smoke_lock"
+_SMOKE_LOCK_KEY = "pechu:settings:smoke_lock"
 
 
 @router.get("/catalog")

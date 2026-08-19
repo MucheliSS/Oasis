@@ -1,5 +1,5 @@
 """
-OASIS — Simple JWT-based authentication.
+Pechu AI — Simple JWT-based authentication.
 
 Provides a basic security layer that can be toggled via environment variables:
   AUTH_ENABLED=true
@@ -10,38 +10,45 @@ When AUTH_ENABLED is false (default), all routes are accessible without login.
 """
 
 import time
-from datetime import datetime, timezone
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from loguru import logger
 
 from app.config import settings
 
 # JWT settings
 _JWT_ALGORITHM = "HS256"
 _JWT_EXPIRY_HOURS = 24
+_DEFAULT_TOKEN_EXPIRY_SECONDS = _JWT_EXPIRY_HOURS * 3600
 
 _security = HTTPBearer(auto_error=False)
 
 
-def create_token(username: str) -> str:
+def create_token(
+    username: str,
+    *,
+    expires_seconds: int = _DEFAULT_TOKEN_EXPIRY_SECONDS,
+    purpose: str = "session",
+) -> str:
     """Create a signed JWT token for the given username."""
     payload = {
         "sub": username,
+        "purpose": purpose,
         "iat": int(time.time()),
-        "exp": int(time.time()) + (_JWT_EXPIRY_HOURS * 3600),
+        "exp": int(time.time()) + expires_seconds,
     }
     return jwt.encode(payload, settings.secret_key, algorithm=_JWT_ALGORITHM)
 
 
-def verify_token(token: str) -> dict | None:
+def verify_token(token: str, *, expected_purpose: str | None = None) -> dict | None:
     """Verify and decode a JWT token. Returns the payload or None."""
     try:
         payload = jwt.decode(
             token, settings.secret_key, algorithms=[_JWT_ALGORITHM]
         )
+        if expected_purpose and payload.get("purpose") != expected_purpose:
+            return None
         return payload
     except jwt.ExpiredSignatureError:
         return None
@@ -50,7 +57,6 @@ def verify_token(token: str) -> dict | None:
 
 
 async def require_auth(
-    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_security),
 ) -> dict | None:
     """
@@ -69,7 +75,10 @@ async def require_auth(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = verify_token(credentials.credentials)
+    payload = verify_token(
+        credentials.credentials,
+        expected_purpose="session",
+    )
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

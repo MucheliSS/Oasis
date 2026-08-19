@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        oasis: {
+        pechu: {
           50: "#E6F5F5",
           100: "#CCE9E9",
           200: "#99D4D4",

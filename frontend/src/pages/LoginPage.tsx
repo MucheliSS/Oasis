@@ -1,5 +1,5 @@
 /**
- * OASIS — Login page.
+ * Pechu AI — Login page.
  *
  * Simple username/password form for basic authentication.
  * Only shown when AUTH_ENABLED=true in the backend.
@@ -33,20 +33,20 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: "var(--oasis-bg)" }}>
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ backgroundColor: "var(--pechu-bg)" }}>
       <div className="w-full max-w-sm">
         {/* Logo & Title */}
         <div className="text-center mb-8">
           <img
-            src="/oasis-logo.png"
-            alt="OASIS"
-            className="h-20 w-auto mx-auto mb-4"
+            src="/pechu-mark.svg"
+            alt="Pechu AI"
+            className="h-20 w-20 mx-auto mb-4"
           />
-          <h1 className="text-2xl font-bold tracking-tight" style={{ color: "var(--oasis-charcoal)" }}>
-            OASIS
+          <h1 className="text-2xl font-bold tracking-tight" style={{ color: "var(--pechu-charcoal)" }}>
+            Pechu <span className="text-primary">AI</span>
           </h1>
-          <p className="mt-1 text-xs font-medium tracking-wide text-gray-400 uppercase">
-            Open Agentic Survey Interview System
+          <p className="mt-1 text-sm font-medium text-gray-500">
+            Conversational research interviews, thoughtfully guided.
           </p>
           <p className="mt-3 text-sm text-gray-500">
             Sign in to access the admin dashboard
@@ -76,7 +76,7 @@ export default function LoginPage() {
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50/50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-oasis-500 focus:ring-1 focus:ring-oasis-500 outline-none transition-all"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50/50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-pechu-500 focus:ring-1 focus:ring-pechu-500 outline-none transition-all"
               placeholder="admin"
               autoComplete="username"
               required
@@ -95,7 +95,7 @@ export default function LoginPage() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50/50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-oasis-500 focus:ring-1 focus:ring-oasis-500 outline-none transition-all"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50/50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-pechu-500 focus:ring-1 focus:ring-pechu-500 outline-none transition-all"
               placeholder="••••••••"
               autoComplete="current-password"
               required

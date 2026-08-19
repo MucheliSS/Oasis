@@ -1,5 +1,5 @@
 """
-OASIS — Pipecat pipeline builder (pipecat 1.x).
+Pechu AI — Pipecat pipeline builder (pipecat 1.x).
 
 Supports two pipeline types:
 

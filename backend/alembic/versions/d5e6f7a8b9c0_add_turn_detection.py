@@ -15,6 +15,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
+from app.db_types import string_type
+
 revision: str = "d5e6f7a8b9c0"
 down_revision: Union[str, None] = "c3d4e5f6a7b8"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -26,7 +28,7 @@ def upgrade() -> None:
         "agents",
         sa.Column(
             "turn_detection",
-            sa.String(length=20),
+            string_type(20),
             server_default="local",
             nullable=False,
         ),

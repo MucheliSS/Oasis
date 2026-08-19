@@ -1,12 +1,17 @@
 /**
- * OASIS — Auth context for managing authentication state.
+ * Pechu AI — Auth context for managing authentication state.
  *
  * When AUTH_ENABLED is false on the backend, everything passes through
  * without requiring login.
  */
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { auth, setAuthToken, clearAuthToken } from "../lib/api";
+import {
+  auth,
+  backendConnectionPending,
+  setAuthToken,
+  clearAuthToken,
+} from "../lib/api";
 
 interface AuthState {
   loading: boolean;
@@ -43,11 +48,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       })
       .catch(() => {
-        // If we can't reach the auth endpoint, assume auth is disabled
+        // The intentionally disconnected Vercel preview remains navigable so
+        // it can show its status banner. A configured backend failure must
+        // fail closed because production requires dashboard authentication.
         setState({
           loading: false,
-          authEnabled: false,
-          authenticated: true,
+          authEnabled: !backendConnectionPending,
+          authenticated: backendConnectionPending,
           username: null,
         });
       });

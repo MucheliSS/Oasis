@@ -9,7 +9,8 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+from app.db_types import json_type, string_type, uuid_type
 
 revision: str = "e7f8a9b0c1d2"
 down_revision: Union[str, None] = "d4e5f6a7b8c9"
@@ -24,16 +25,16 @@ def upgrade() -> None:
             "track_engagement",
             sa.Boolean(),
             nullable=False,
-            server_default=sa.text("false"),
+            server_default=sa.false(),
         ),
     )
 
     op.create_table(
         "engagement_turns",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True),
+        sa.Column("id", uuid_type(), primary_key=True),
         sa.Column(
             "session_id",
-            UUID(as_uuid=True),
+            uuid_type(),
             sa.ForeignKey("sessions.id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -46,12 +47,12 @@ def upgrade() -> None:
         sa.Column("filler_count", sa.Integer(), nullable=True),
         sa.Column("rms_energy", sa.Float(), nullable=True),
         sa.Column("score", sa.Float(), nullable=True),
-        sa.Column("label", sa.String(16), nullable=True),
-        sa.Column("extras", JSONB(), nullable=True),
+        sa.Column("label", string_type(16), nullable=True),
+        sa.Column("extras", json_type(), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
+            server_default=sa.func.now(),
             nullable=False,
         ),
     )

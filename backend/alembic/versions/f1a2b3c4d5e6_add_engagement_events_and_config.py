@@ -9,7 +9,8 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+from app.db_types import json_type, string_type, uuid_type
 
 revision: str = "f1a2b3c4d5e6"
 down_revision: Union[str, None] = "e7f8a9b0c1d2"
@@ -20,26 +21,26 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.add_column(
         "agents",
-        sa.Column("engagement_config", JSONB(), nullable=True),
+        sa.Column("engagement_config", json_type(), nullable=True),
     )
 
     op.create_table(
         "engagement_events",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True),
+        sa.Column("id", uuid_type(), primary_key=True),
         sa.Column(
             "session_id",
-            UUID(as_uuid=True),
+            uuid_type(),
             sa.ForeignKey("sessions.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("transcript_sequence", sa.Integer(), nullable=True),
-        sa.Column("event_type", sa.String(64), nullable=False),
+        sa.Column("event_type", string_type(64), nullable=False),
         sa.Column("score_at_event", sa.Float(), nullable=True),
-        sa.Column("payload", JSONB(), nullable=True),
+        sa.Column("payload", json_type(), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
+            server_default=sa.func.now(),
             nullable=False,
         ),
     )

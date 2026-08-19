@@ -1,5 +1,5 @@
 """
-OASIS — Adaptive behavior policy engine.
+Pechu AI — Adaptive behavior policy engine.
 
 Maps engagement triggers (events and per-turn flags) to a small, curated set
 of actions: inject a system instruction before the next agent turn, or adjust

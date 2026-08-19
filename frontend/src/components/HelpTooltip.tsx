@@ -1,5 +1,5 @@
 /**
- * OASIS — Help tooltip with ? icon.
+ * Pechu AI — Help tooltip with ? icon.
  *
  * Hover to show an explanation popup.
  *

@@ -61,6 +61,25 @@ class TestSettingsAPI:
         )
         assert resp.status_code == 200
 
+    async def test_legacy_api_key_override_remains_readable(
+        self,
+        client: AsyncClient,
+        fake_redis,
+    ):
+        await fake_redis.hset(
+            "oasis:settings:api_keys",
+            "openai_api_key",
+            "sk-legacy-dashboard-key",
+        )
+
+        resp = await client.get("/api/settings/keys")
+        key = next(
+            item for item in resp.json()["keys"] if item["field"] == "openai_api_key"
+        )
+
+        assert key["source"] == "dashboard"
+        assert key["is_set"] is True
+
     async def test_auth_config(self, client: AsyncClient):
         resp = await client.get("/api/settings/auth")
         assert resp.status_code == 200
@@ -120,6 +139,21 @@ class TestFlagsAPI:
         await client.put("/api/settings/flags", json={"openai_use_eu": True})
         assert await get_effective_flag("openai_use_eu") is True
 
+    async def test_legacy_flag_override_remains_readable(
+        self,
+        client: AsyncClient,
+        fake_redis,
+    ):
+        await fake_redis.hset("oasis:settings:flags", "openai_use_eu", "true")
+
+        resp = await client.get("/api/settings/flags")
+        flag = next(
+            item for item in resp.json()["flags"] if item["field"] == "openai_use_eu"
+        )
+
+        assert flag["enabled"] is True
+        assert flag["source"] == "dashboard"
+
 
 class TestAudioStorageSettingsAPI:
     async def test_list_audio_storage_settings(self, client: AsyncClient):
@@ -174,3 +208,24 @@ class TestAudioStorageSettingsAPI:
         assert row["sensitive"] is True
         assert "••••" in row["display_value"]
         assert "supersecret" not in row["display_value"]
+
+    async def test_legacy_audio_override_remains_readable(
+        self,
+        client: AsyncClient,
+        fake_redis,
+    ):
+        await fake_redis.hset(
+            "oasis:settings:audio_storage",
+            "audio_s3_bucket",
+            "legacy-recordings",
+        )
+
+        resp = await client.get("/api/settings/audio-storage")
+        row = next(
+            item
+            for item in resp.json()["settings"]
+            if item["field"] == "audio_s3_bucket"
+        )
+
+        assert row["display_value"] == "legacy-recordings"
+        assert row["source"] == "dashboard"

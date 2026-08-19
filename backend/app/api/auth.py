@@ -1,12 +1,15 @@
 """
-OASIS — Authentication endpoints.
+Pechu AI — Authentication endpoints.
 
 POST /api/auth/login   — Verify credentials, return JWT
 GET  /api/auth/status  — Return auth configuration and current auth state
+POST /api/auth/ws-ticket — Return a short-lived monitor WebSocket ticket
 """
 
+import secrets
+
 from pydantic import BaseModel
-from fastapi import APIRouter, HTTPException, Depends, Request, status
+from fastapi import APIRouter, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.config import settings
@@ -35,6 +38,11 @@ class AuthStatusResponse(BaseModel):
     username: str | None = None
 
 
+class WebSocketTicketResponse(BaseModel):
+    token: str
+    expires_in: int = 60
+
+
 @router.post("/login", response_model=LoginResponse)
 async def login(data: LoginRequest):
     """
@@ -53,7 +61,9 @@ async def login(data: LoginRequest):
             detail="AUTH_ENABLED is true but AUTH_PASSWORD is not set in .env",
         )
 
-    if data.username != settings.auth_username or data.password != settings.auth_password:
+    username_valid = secrets.compare_digest(data.username, settings.auth_username)
+    password_valid = secrets.compare_digest(data.password, settings.auth_password)
+    if not (username_valid and password_valid):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
@@ -82,7 +92,10 @@ async def auth_status(
 
     # Auth is enabled — check if a valid token was provided
     if credentials:
-        payload = verify_token(credentials.credentials)
+        payload = verify_token(
+            credentials.credentials,
+            expected_purpose="session",
+        )
         if payload:
             return AuthStatusResponse(
                 auth_enabled=True,
@@ -96,3 +109,15 @@ async def auth_status(
         authenticated=False,
         username=None,
     )
+
+
+@router.post("/ws-ticket", response_model=WebSocketTicketResponse)
+async def websocket_ticket(payload: dict | None = Depends(require_auth)):
+    """Issue a short-lived token for a monitor WebSocket query parameter."""
+    username = payload.get("sub") if payload else settings.auth_username
+    token = create_token(
+        username,
+        expires_seconds=60,
+        purpose="websocket",
+    )
+    return WebSocketTicketResponse(token=token)

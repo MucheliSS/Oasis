@@ -9,6 +9,8 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from app.db_types import string_type, text_type, uuid_type
+
 
 # revision identifiers, used by Alembic.
 revision: str = '2bdd8f712d28'
@@ -22,23 +24,27 @@ def upgrade() -> None:
     participant_id_mode_enum = sa.Enum('random', 'predefined', 'input', name='participant_id_mode')
     participant_id_mode_enum.create(op.get_bind(), checkfirst=True)
 
+    session_delete_action = (
+        None if op.get_bind().dialect.name == 'mssql' else 'SET NULL'
+    )
+
     op.create_table('participant_identifiers',
-    sa.Column('agent_id', sa.UUID(), nullable=False),
-    sa.Column('identifier', sa.String(length=255), nullable=False),
-    sa.Column('label', sa.String(length=255), nullable=True),
-    sa.Column('used', sa.Boolean(), server_default='false', nullable=False),
-    sa.Column('session_id', sa.UUID(), nullable=True),
-    sa.Column('id', sa.UUID(), nullable=False),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('agent_id', uuid_type(), nullable=False),
+    sa.Column('identifier', string_type(255), nullable=False),
+    sa.Column('label', string_type(255), nullable=True),
+    sa.Column('used', sa.Boolean(), server_default=sa.false(), nullable=False),
+    sa.Column('session_id', uuid_type(), nullable=True),
+    sa.Column('id', uuid_type(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
     sa.ForeignKeyConstraint(['agent_id'], ['agents.id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['session_id'], ['sessions.id'], ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['session_id'], ['sessions.id'], ondelete=session_delete_action),
     sa.PrimaryKeyConstraint('id')
     )
     op.add_column('agents', sa.Column('participant_id_mode', participant_id_mode_enum, server_default='random', nullable=False))
-    op.add_column('agents', sa.Column('widget_title', sa.String(length=255), nullable=True))
-    op.add_column('agents', sa.Column('widget_description', sa.Text(), nullable=True))
-    op.add_column('agents', sa.Column('widget_primary_color', sa.String(length=20), nullable=True))
+    op.add_column('agents', sa.Column('widget_title', string_type(255), nullable=True))
+    op.add_column('agents', sa.Column('widget_description', text_type(), nullable=True))
+    op.add_column('agents', sa.Column('widget_primary_color', string_type(20), nullable=True))
 
 
 def downgrade() -> None:

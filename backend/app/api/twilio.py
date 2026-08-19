@@ -1,5 +1,5 @@
 """
-OASIS — Twilio integration endpoints.
+Pechu AI — Twilio integration endpoints.
 
 Provides two endpoints for Twilio Media Streams:
 
@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect
 from loguru import logger
 from sqlalchemy import select
+from twilio.request_validator import RequestValidator
 
 from app.config import settings
 from app.database import async_session_factory
@@ -39,6 +40,53 @@ router = APIRouter()
 
 # Maximum pipeline runtime (seconds)
 _MAX_PIPELINE_SECONDS = 7200
+
+
+def _canonical_request_url(request: Request) -> str:
+    """Return the externally visible URL used for Twilio signing."""
+    if not settings.public_base_url:
+        return str(request.url)
+
+    query = f"?{request.url.query}" if request.url.query else ""
+    return f"{settings.public_base_url.rstrip('/')}{request.url.path}{query}"
+
+
+def _twilio_signature_is_valid(request: Request, form) -> bool:
+    """Validate Twilio webhooks whenever an auth token is configured."""
+    if not settings.twilio_auth_token:
+        return True
+
+    signature = request.headers.get("X-Twilio-Signature", "")
+    return bool(signature) and RequestValidator(settings.twilio_auth_token).validate(
+        _canonical_request_url(request),
+        form,
+        signature,
+    )
+
+
+def _canonical_websocket_url(websocket: WebSocket) -> str:
+    """Return the public WSS URL Twilio used for the Media Stream upgrade."""
+    if not settings.public_base_url:
+        return str(websocket.url)
+
+    base = settings.public_base_url.rstrip("/")
+    if base.startswith("https://"):
+        base = f"wss://{base.removeprefix('https://')}"
+    query = f"?{websocket.url.query}" if websocket.url.query else ""
+    return f"{base}{websocket.url.path}{query}"
+
+
+def _twilio_websocket_signature_is_valid(websocket: WebSocket) -> bool:
+    """Validate a Media Streams upgrade when Twilio is configured."""
+    if not settings.twilio_auth_token:
+        return True
+
+    signature = websocket.headers.get("x-twilio-signature", "")
+    return bool(signature) and RequestValidator(settings.twilio_auth_token).validate(
+        _canonical_websocket_url(websocket),
+        websocket.query_params,
+        signature,
+    )
 
 
 def _normalize_e164(value: str | None) -> str:
@@ -119,9 +167,14 @@ async def twilio_voice_webhook(agent_id: str, request: Request):
     # to route to the right agent when several share the same webhook URL.
     try:
         form = await request.form()
-        called_number = form.get("To")
     except Exception:
-        called_number = None
+        form = {}
+
+    if not _twilio_signature_is_valid(request, form):
+        logger.warning("Rejected Twilio webhook with an invalid signature")
+        return Response(status_code=403)
+
+    called_number = form.get("To")
 
     async with async_session_factory() as db:
         agent = await _resolve_twilio_agent(db, agent_id, called_number)
@@ -177,6 +230,11 @@ async def twilio_media_stream(websocket: WebSocket, agent_id: str):
       4. We send "media" events back with base64 μ-law audio
       5. Twilio sends a "stop" event when the call ends
     """
+    if not _twilio_websocket_signature_is_valid(websocket):
+        logger.warning("Rejected Twilio Media Stream with an invalid signature")
+        await websocket.close(code=4403, reason="Invalid Twilio signature")
+        return
+
     await websocket.accept()
 
     # ── 1. Wait for Twilio's initial handshake events ─────────────

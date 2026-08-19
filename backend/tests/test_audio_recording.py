@@ -6,7 +6,12 @@ import wave
 import pytest
 
 from app.audio.recording import _pcm_to_wav, AudioRecordingManager
-from app.audio.storage import LocalAudioStorage, sanitize_path_segment, build_session_prefix
+from app.audio.storage import (
+    CompatibleAudioStorage,
+    LocalAudioStorage,
+    build_session_prefix,
+    sanitize_path_segment,
+)
 from uuid import uuid4
 
 
@@ -65,6 +70,27 @@ async def test_session_recording_writes_files(tmp_path, pipeline_type):
     manifest = (tmp_path / prefix / "manifest.json").read_text()
     assert '"recording_mode": "session"' in manifest
     assert len(mgr._files) == 2
+
+
+@pytest.mark.asyncio
+async def test_audio_storage_reads_legacy_objects_but_writes_to_pechu_root(tmp_path):
+    pechu_root = tmp_path / "pechu-recordings"
+    legacy_root = tmp_path / "oasis-recordings"
+    primary = LocalAudioStorage(str(pechu_root))
+    legacy = LocalAudioStorage(str(legacy_root))
+    storage = CompatibleAudioStorage(primary, [legacy])
+
+    legacy_key = "studies/legacy/session_user.wav"
+    await legacy.write_bytes(legacy_key, b"legacy-audio")
+    assert await storage.read_bytes(legacy_key) == b"legacy-audio"
+
+    new_key = "studies/new/session_user.wav"
+    await storage.write_bytes(new_key, b"pechu-audio")
+    assert (pechu_root / new_key).read_bytes() == b"pechu-audio"
+    assert not (legacy_root / new_key).exists()
+    assert storage.uri_for_prefix("studies/new").startswith(
+        f"local://{pechu_root}"
+    )
 
 
 @pytest.mark.asyncio

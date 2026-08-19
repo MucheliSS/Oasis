@@ -1,19 +1,20 @@
 """
-OASIS — Real-time transcript monitor WebSocket.
+Pechu AI — Real-time transcript monitor WebSocket.
 
 Researchers connect to:
     ws://host/ws/monitor/{session_id}?token=<jwt>
 
 When ``AUTH_ENABLED`` is true the connection is rejected (with WS close code
-4401) unless ``token`` is a valid JWT issued by ``/api/auth/login``. Browser
-WebSocket APIs cannot send custom headers, so we accept the JWT in a query
-parameter — the same pattern used by `wss://` deployments at large.
+4401) unless ``token`` is a short-lived, WebSocket-purpose ticket issued by
+``POST /api/auth/ws-ticket``. Browser WebSocket APIs cannot send custom
+headers, so the 60-second ticket is carried in the connection query string.
 
 The endpoint streams transcript entries as they are logged by the pipeline.
 It also sends the existing transcript first so the researcher sees
 the full conversation up to this point.
 """
 
+import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -26,8 +27,18 @@ from app.config import settings
 from app.database import async_session_factory
 from app.models.session import Session, SessionStatus, TranscriptEntry
 from app.realtime import subscribe_transcript
+from app.websocket_security import require_browser_websocket_origin
 
 router = APIRouter()
+
+_KEEPALIVE_INTERVAL_SECONDS = 20
+
+
+async def _send_keepalives(websocket: WebSocket) -> None:
+    """Keep the monitor socket active across managed ingress idle timeouts."""
+    while True:
+        await asyncio.sleep(_KEEPALIVE_INTERVAL_SECONDS)
+        await websocket.send_json({"type": "ping"})
 
 
 @router.websocket("/ws/monitor/{session_id}")
@@ -43,9 +54,14 @@ async def monitor_ws(
     2. Streams new entries via Redis pub/sub as they arrive
     3. Sends a 'session_ended' event when the session finishes
     """
+    if not await require_browser_websocket_origin(websocket):
+        return
+
     # ── Auth check (before accept so we can reject with a close code) ──
     if settings.auth_enabled:
-        payload = verify_token(token) if token else None
+        payload = (
+            verify_token(token, expected_purpose="websocket") if token else None
+        )
         if not payload:
             # Per RFC 6455, custom close codes 4000-4999 are application defined.
             # 4401 is the de-facto convention for "WebSocket Unauthorized".
@@ -57,6 +73,8 @@ async def monitor_ws(
 
     await websocket.accept()
     logger.info(f"Monitor connected for session {session_id}")
+
+    keepalive_task = asyncio.create_task(_send_keepalives(websocket))
 
     try:
         # ── 1. Backfill existing transcript ─────────────────────────
@@ -116,4 +134,9 @@ async def monitor_ws(
     except Exception as exc:
         logger.exception(f"Monitor error for session {session_id}: {exc}")
     finally:
+        keepalive_task.cancel()
+        try:
+            await keepalive_task
+        except asyncio.CancelledError:
+            pass
         logger.info(f"Monitor WebSocket closed for session {session_id}")

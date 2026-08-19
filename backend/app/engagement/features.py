@@ -1,5 +1,5 @@
 """
-OASIS — Per-turn engagement feature extraction.
+Pechu AI — Per-turn engagement feature extraction.
 
 Pure-Python helpers so the default deployment needs no extra dependencies
 and nothing here blocks the audio pipeline meaningfully. Heavier acoustic

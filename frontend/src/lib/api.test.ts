@@ -1,5 +1,5 @@
 /**
- * OASIS — Tests for the frontend API client utility.
+ * Pechu AI — Tests for the frontend API client utility.
  *
  * Uses fetch mocking — no backend needed.
  */
@@ -9,6 +9,10 @@ import {
   getAuthToken,
   setAuthToken,
   clearAuthToken,
+  apiUrl,
+  absoluteApiUrl,
+  websocketUrl,
+  backendConnectionPending,
   studies,
   agents,
   sessions,
@@ -18,6 +22,24 @@ import {
   knowledge,
   settingsApi,
 } from "./api";
+
+describe("Deployment URL helpers", () => {
+  it("keeps same-origin API paths by default", () => {
+    expect(apiUrl("/health")).toBe("/api/health");
+    expect(backendConnectionPending).toBe(false);
+  });
+
+  it("builds a WebSocket URL for the configured browser origin", () => {
+    const url = new URL(websocketUrl("/ws/interview/example"));
+    expect(["ws:", "wss:"]).toContain(url.protocol);
+    expect(url.pathname).toBe("/ws/interview/example");
+  });
+
+  it("builds an absolute webhook URL", () => {
+    const url = new URL(absoluteApiUrl("/twilio/voice/example"));
+    expect(url.pathname).toBe("/api/twilio/voice/example");
+  });
+});
 
 // ── Mock fetch ──────────────────────────────────────────────────
 
@@ -216,6 +238,19 @@ describe("Auth API", () => {
 
     const result = await auth.status();
     expect(result.auth_enabled).toBe(false);
+  });
+
+  it("requests a short-lived WebSocket ticket", async () => {
+    const data = { token: "ws-ticket", expires_in: 60 };
+    globalThis.fetch = mockFetch(data);
+
+    const result = await auth.websocketTicket();
+
+    expect(result).toEqual(data);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/auth/ws-ticket",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });
 

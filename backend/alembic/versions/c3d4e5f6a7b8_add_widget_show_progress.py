@@ -26,7 +26,7 @@ def upgrade() -> None:
         sa.Column(
             "widget_show_progress",
             sa.Boolean(),
-            server_default=sa.text("false"),
+            server_default=sa.false(),
             nullable=False,
         ),
     )

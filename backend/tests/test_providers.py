@@ -88,7 +88,7 @@ class TestProviderValidation:
         )
         assert any("STT model" in e for e in errors)
 
-    async def test_self_hosted_models_accept_free_form_ids(self, monkeypatch):
+    async def test_self_hosted_models_accept_free_form_ids(self, app, monkeypatch):
         monkeypatch.setattr(settings, "self_hosted_stt_url", "http://stt.local/v1")
         monkeypatch.setattr(settings, "self_hosted_tts_url", "http://tts.local/v1")
 
@@ -143,12 +143,14 @@ class TestCatalogAPI:
 
 
 class TestSmokeContract:
-    async def test_dry_run_covers_catalog(self):
+    async def test_dry_run_covers_catalog(self, app):
+        # The catalog consults dashboard Redis overrides.  Use the app fixture
+        # so this contract stays local and does not wait for a real Redis host.
         result = await run_configured_smoke_tests(live=False)
         assert result["total"] > 0
         assert result["passed"] == result["total"]
 
-    async def test_dry_run_covers_self_hosted_speech(self, monkeypatch):
+    async def test_dry_run_covers_self_hosted_speech(self, app, monkeypatch):
         monkeypatch.setattr(settings, "self_hosted_stt_url", "http://stt.local/v1")
         monkeypatch.setattr(settings, "self_hosted_tts_url", "http://tts.local/v1")
 
