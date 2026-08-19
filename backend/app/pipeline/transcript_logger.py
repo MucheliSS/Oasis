@@ -1,5 +1,5 @@
 """
-OASIS — Pipecat FrameProcessors that log transcript entries to PostgreSQL.
+Pechu AI — Pipecat FrameProcessors that log transcript entries to PostgreSQL.
 
 Two cooperating processors capture the full diarised transcript:
 

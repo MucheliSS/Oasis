@@ -1,5 +1,5 @@
 """
-OASIS — SQLAlchemy declarative base.
+Pechu AI — SQLAlchemy declarative base.
 
 All models inherit from this Base. It provides:
 - A default `id` primary key (UUID).
@@ -10,15 +10,16 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, func
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.db_types import uuid_type
 
 
 class Base(DeclarativeBase):
     """Shared base class for all ORM models."""
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         primary_key=True,
         default=uuid.uuid4,
     )

@@ -1,5 +1,11 @@
 # Engagement metrics
 
+> **Status:** Engagement metrics are implemented in source. This document does
+> not claim they are active at [pechu.vercel.app](https://pechu.vercel.app);
+> the hosted backend is not yet provisioned or connected. Keep testing
+> synthetic until institutional, ethics, privacy, and security approvals are
+> complete.
+
 This document describes the engagement metrics feature: what it measures, how
 it is computed, where the data is stored, and how to read it. It is
 observational only. Nothing here changes how the agent behaves during an
@@ -11,13 +17,14 @@ and is off by default.
 
 ## What it is
 
-When engagement tracking is enabled for an agent, OASIS computes a small set of
+When engagement tracking is enabled for an agent, Pechu AI computes a small set of
 signals for each participant turn and assigns the turn a score between 0 and 1
-with a coarse label (low, medium, or high). The numbers are meant to help
-researchers spot turns where a participant was hesitant, terse, or disengaged,
-and to provide an exportable record alongside the transcript. Both modular voice
-interviews and text chat interviews are supported; voice has the full signal
-set, text a lexical and timing subset (see below).
+with a coarse label (low, medium, or high). The output can flag conversational
+patterns for human review and provide an exportable record alongside the
+transcript. It does not establish that a participant was hesitant, disengaged,
+distressed, deceptive, or unable to continue. Both modular voice interviews and
+text chat interviews are supported; voice has the full signal set, text a
+lexical and timing subset (see below).
 
 The score is produced by a rule-based scorer with readable, per-agent
 thresholds, so you can always explain why a turn scored the way it did. There is
@@ -30,8 +37,10 @@ no model and no training data.
   not expose the participant audio and turn timing the same way, so metrics are
   not computed for them. The toggle has no effect on those agents.
 - The metrics are heuristics. They are useful as a relative signal within a
-  session, not as an absolute measure of a person's state. Treat them
-  accordingly in any analysis.
+  session, not as an absolute measure of a person's state or a validated
+  psychometric construct. Do not compare scores across modalities, languages,
+  participants, devices, or accessibility needs without a defensible,
+  protocol-specific validation.
 
 ## How to enable it
 
@@ -77,9 +86,8 @@ Per participant turn:
 
 Latency is measured from the upstream `BotStoppedSpeakingFrame` to the next
 `UserStartedSpeakingFrame`. Audio energy is computed on the participant audio
-buffer captured between the start and stop of the turn, using the standard
-library only, so there is no extra dependency and no meaningful added latency
-on the pipeline.
+buffer captured between the start and stop of the turn. The scorer does not
+call an additional machine-learning model.
 
 ## How the score is computed
 
@@ -137,11 +145,9 @@ number. Events are written to the `engagement_events` table. The transcript
 itself is unchanged.
 
 Migrations add these tables and the `agents.track_engagement` and
-`agents.engagement_config` columns:
-
-```
-alembic upgrade head
-```
+`agents.engagement_config` columns. The single-VM Docker stack runs Alembic
+when the backend starts; other deployments should apply the reviewed migration
+as a controlled release step before serving traffic.
 
 ## Reading the data
 
@@ -155,7 +161,7 @@ breakdown.
 ### API
 
 ```
-GET /studies/{study_id}/agents/{agent_id}/sessions/{session_id}/engagement
+GET /api/studies/{study_id}/agents/{agent_id}/sessions/{session_id}/engagement
 ```
 
 Returns the session summary, the per-turn rows, and the events.
@@ -171,8 +177,10 @@ Returns the session summary, the per-turn rows, and the events.
 
 ## Consent and ethics
 
-Engagement metrics are derived from the participant's speech timing, transcript,
-and audio amplitude. They do not store new audio (audio storage is a separate,
-independent setting). Even so, behavioural measurement can be sensitive. Cover
-it in your participant information and ethics or IRB review if your study relies
-on it, and disclose it in your methods where relevant.
+Engagement metrics are derived from speech timing, transcript, and audio
+amplitude. They do not store new audio; audio recording is a separate,
+independent setting. Even so, behavioural measurement can be sensitive. Cover
+it in participant information and ethics or IRB review, disclose it in methods,
+retain human interpretation and counter-examples, and define when the metric
+must be ignored or disabled. Do not use it for diagnosis, eligibility,
+performance assessment, participant exclusion, or safety decisions.

@@ -1,9 +1,8 @@
 """
-OASIS — Agent templates.
+Pechu AI — Agent templates.
 
-Curated starter agents that researchers can drop in with one click. The goal
-is to get from "I just installed this" to "I have a working interview" in
-under a minute. Each template ships:
+Curated starter agents that researchers can add with one click. Each template
+ships:
 
     - A focused name + short description
     - A solid system prompt and welcome message

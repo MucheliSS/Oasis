@@ -1,5 +1,5 @@
 """
-OASIS — Pydantic schemas for Study CRUD.
+Pechu AI — Pydantic schemas for Study CRUD.
 """
 
 from datetime import datetime

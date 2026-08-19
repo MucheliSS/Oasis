@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Pechu AI</title>
+  <defs>
+    <linearGradient id="pechu-bg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0D7377"/>
+      <stop offset="1" stop-color="#095B5E"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="18" fill="url(#pechu-bg)"/>
+  <path d="M18 19h25a9 9 0 0 1 9 9v7a9 9 0 0 1-9 9H34l-10 8v-8h-6a9 9 0 0 1-9-9v-7a9 9 0 0 1 9-9Z" fill="#fff"/>
+  <circle cx="24" cy="32" r="2.5" fill="#0D7377"/>
+  <circle cx="31.5" cy="32" r="2.5" fill="#0D7377"/>
+  <circle cx="39" cy="32" r="2.5" fill="#D4A843"/>
+  <path d="m49 10 1.6 3.4L54 15l-3.4 1.6L49 20l-1.6-3.4L44 15l3.4-1.6L49 10Z" fill="#F5E6C8"/>
+</svg>

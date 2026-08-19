@@ -1,5 +1,5 @@
 """
-OASIS — Shared test fixtures.
+Pechu AI — Shared test fixtures.
 
 Provides:
 - An in-memory SQLite database for fast, isolated tests.
@@ -18,7 +18,7 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event, String, Text
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -35,7 +35,7 @@ os.environ.setdefault("POSTGRES_USER", "test")
 os.environ.setdefault("POSTGRES_PASSWORD", "test")
 os.environ.setdefault("POSTGRES_DB", "test")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
-os.environ.setdefault("SECRET_KEY", "test-secret-key-for-jwt")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-jwt-at-least-32-characters")
 os.environ.setdefault("AUTH_ENABLED", "false")
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-fake-key")
 os.environ.setdefault("DEEPGRAM_API_KEY", "dg-test-fake-key")
@@ -43,25 +43,7 @@ os.environ.setdefault("ELEVENLABS_API_KEY", "el-test-fake-key")
 os.environ.setdefault("GOOGLE_API_KEY", "goog-test-fake-key")
 os.environ.setdefault("ANTHROPIC_API_KEY", "ant-test-fake-key")
 os.environ.setdefault("SCALEWAY_SECRET_KEY", "scw-test-fake-key")
-
-# ---------------------------------------------------------------------------
-# Patch pgvector's Vector type BEFORE importing models
-# ---------------------------------------------------------------------------
-# SQLite doesn't support pgvector's Vector type. Replace it with Text
-# so that table creation works in the test database.
-try:
-    import pgvector.sqlalchemy as _pgv
-
-    class _FakeVector(Text):
-        """Drop-in replacement for pgvector.sqlalchemy.Vector for SQLite."""
-        cache_ok = True
-
-        def __init__(self, *args, **kwargs):
-            super().__init__()
-
-    _pgv.Vector = _FakeVector  # type: ignore[assignment]
-except ImportError:
-    pass
+os.environ.setdefault("CORS_ORIGINS", "https://testserver")
 
 from app.models.base import Base
 from app.database import get_db

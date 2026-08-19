@@ -1,18 +1,18 @@
 """
-OASIS — Embedding and chunking utilities for RAG.
+Pechu AI — Embedding and chunking utilities for RAG.
 
 Handles:
 - Splitting text into manageable chunks with overlap
 - Generating vector embeddings (OpenAI or any OpenAI-compatible server)
-- Searching for similar chunks via pgvector cosine distance
+- Searching for similar chunks via PostgreSQL pgvector or Azure SQL VECTOR
 """
 
+import json
 import uuid
-from typing import Optional
 
 from loguru import logger
 from openai import AsyncOpenAI
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -222,30 +222,11 @@ async def process_document(
 
 # ── Similarity search ────────────────────────────────────────
 
-async def search_similar_chunks(
-    db: AsyncSession,
-    study_id: uuid.UUID,
-    query: str,
-    top_k: int = 5,
-    similarity_threshold: float = 0.3,
-) -> list[dict]:
-    """
-    Search for the most relevant knowledge chunks for a given query.
+def _similarity_search_statement(dialect_name: str):
+    """Return the native cosine-distance query for the active database."""
 
-    Uses pgvector's cosine distance operator (<=>).
-
-    Returns a list of dicts with 'content', 'title', 'similarity' keys.
-    """
-    # Generate embedding for the query
-    query_embedding = await generate_single_embedding(query)
-
-    # Use pgvector cosine distance for similarity search
-    # Lower distance = more similar; cosine distance = 1 - cosine_similarity
-    # NOTE: Use CAST(… AS vector) instead of ::vector because
-    # SQLAlchemy's text() confuses the PostgreSQL :: cast operator
-    # with its own :param_name binding syntax when using asyncpg.
-    result = await db.execute(
-        text("""
+    if dialect_name == "postgresql":
+        return text("""
             SELECT
                 kc.content,
                 kd.title,
@@ -256,11 +237,62 @@ async def search_similar_chunks(
               AND kc.embedding IS NOT NULL
             ORDER BY kc.embedding <=> CAST(:query_embedding AS vector)
             LIMIT :top_k
-        """),
+        """)
+
+    if dialect_name == "mssql":
+        return text(f"""
+            SELECT TOP (:top_k)
+                kc.content,
+                kd.title,
+                1 - VECTOR_DISTANCE(
+                    'cosine',
+                    kc.embedding,
+                    CAST(:query_embedding AS VECTOR({EMBEDDING_DIMENSIONS}))
+                ) AS similarity
+            FROM knowledge_chunks kc
+            JOIN knowledge_documents kd ON kd.id = kc.document_id
+            WHERE kd.study_id = CAST(:study_id AS uniqueidentifier)
+              AND kc.embedding IS NOT NULL
+            ORDER BY VECTOR_DISTANCE(
+                'cosine',
+                kc.embedding,
+                CAST(:query_embedding AS VECTOR({EMBEDDING_DIMENSIONS}))
+            )
+        """)
+
+    raise RuntimeError(
+        f"Vector similarity search is not supported for database dialect {dialect_name!r}."
+    )
+
+async def search_similar_chunks(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+    query: str,
+    top_k: int = 5,
+    similarity_threshold: float = 0.3,
+) -> list[dict]:
+    """
+    Search for the most relevant knowledge chunks for a given query.
+
+    Uses pgvector's cosine operator on PostgreSQL and VECTOR_DISTANCE on
+    Azure SQL.
+
+    Returns a list of dicts with 'content', 'title', 'similarity' keys.
+    """
+    # Generate embedding for the query
+    query_embedding = await generate_single_embedding(query)
+
+    dialect_name = db.get_bind().dialect.name
+    statement = _similarity_search_statement(dialect_name)
+
+    # Both databases accept a JSON array representation for the query vector.
+    # Lower distance = more similar; cosine distance = 1 - cosine similarity.
+    result = await db.execute(
+        statement,
         {
-            "query_embedding": str(query_embedding),
+            "query_embedding": json.dumps(query_embedding, separators=(",", ":")),
             "study_id": str(study_id),
-            "top_k": top_k,
+            "top_k": max(1, min(int(top_k), 50)),
         },
     )
 

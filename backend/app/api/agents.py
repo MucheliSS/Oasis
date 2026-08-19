@@ -1,5 +1,5 @@
 """
-OASIS — Agent CRUD endpoints.
+Pechu AI — Agent CRUD endpoints.
 
 Agents are nested under their parent Study.
 Includes a public widget-config endpoint for the interview widget.

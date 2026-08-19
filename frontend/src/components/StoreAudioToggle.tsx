@@ -122,7 +122,7 @@ export default function StoreAudioToggle({ enabled, onChange }: StoreAudioToggle
                 <li>Your institution approves where files are stored (this server or your S3 bucket).</li>
               </ul>
               <p className="text-xs text-gray-500 pt-1">
-                OASIS does not provide legal advice. If you are unsure, keep this setting off and
+                Pechu AI does not provide legal advice. If you are unsure, keep this setting off and
                 use transcript-only capture.
               </p>
             </div>

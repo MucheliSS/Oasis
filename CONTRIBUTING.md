@@ -1,79 +1,65 @@
-# Contributing to OASIS
+# Contributing to Pechu AI
 
-Thanks for your interest in contributing. OASIS is an open-source research tool, and contributions from the community help make it better for everyone.
+Thank you for helping improve Pechu AI. The project focuses on reliable, transparent conversational interviews for research.
 
-## How to get involved
+Pechu AI is derived from [OASIS: Open Agentic Survey Interview System](https://github.com/oasis-surveys/oasis-platform). Preserve the upstream copyright, AGPL-3.0 license, notice, and attribution. A contribution to this repository is a contribution to the Pechu AI fork; it is not automatically a contribution to the upstream OASIS project.
 
-### Reporting bugs
+## Before opening an issue
 
-If you run into something broken, please [open a bug report](https://github.com/oasis-surveys/oasis-platform/issues/new?template=bug_report.yml). Include as much detail as you can: what you did, what happened, what you expected, and any relevant logs. The issue template will walk you through it.
+- Search existing issues first.
+- Use the bug or feature template so the report is reproducible.
+- Never include API keys, passwords, tokens, connection strings, private tenant details, or real participant data.
+- Use synthetic examples and redact logs and screenshots.
+- Treat security- or privacy-sensitive details cautiously; do not publish exploit details or identifiable research data in a public issue.
 
-### Suggesting features
+The [current hosted frontend](https://pechu.vercel.app) is not yet connected to a deployed backend. A failed API-backed action on that URL may reflect the documented deployment gap rather than a frontend regression. Check [the architecture status](docs/ARCHITECTURE.md) before reporting it.
 
-If there is something OASIS does not do yet that would help your research, [open a feature request](https://github.com/oasis-surveys/oasis-platform/issues/new?template=feature_request.yml). We are especially interested in requests that come from real study workflows.
+## Proposing a change
 
-### Contributing code
+1. Open or comment on an issue so the scope and research implications are visible.
+2. Create a focused branch from `main`.
+3. Keep code, tests, documentation, and migration notes together when they describe the same change.
+4. Preserve compatibility identifiers unless the change includes a tested migration path. Examples include Redis keys, browser storage keys, audio object prefixes, database names, installer variables, and Docker volumes.
+5. Add or update tests for behavior changes.
+6. Open a pull request describing what changed, why, how it was verified, and what remains unverified.
 
-If you want to fix a bug or build a feature:
+## Verification
 
-1. **Open an issue first** (or comment on an existing one) so we can discuss the approach before you write code. This avoids duplicated effort and makes sure the change fits the project direction.
-2. **Fork the repository** and create a branch from `main`.
-3. **Make your changes.** Try to keep pull requests focused on one thing. A PR that fixes a bug should not also refactor unrelated code.
-4. **Test your changes.** Run the existing test suites and add tests for new functionality where reasonable:
-   ```bash
-   # Backend
-   cd backend && pip install -r requirements.txt && pytest tests/ -v
+Run the relevant checks before opening a pull request:
 
-   # Frontend
-   cd frontend && npm install && npx vitest run
-   ```
-5. **Open a pull request** with a clear description of what the change does and why.
+```bash
+# Backend
+cd backend
+pip install -r requirements.txt
+pytest tests/ -v
 
-### Code style
+# Frontend
+cd frontend
+npm install
+npx vitest run
+npm run build
+```
 
-- **Python (backend):** Follow PEP 8. Use type hints. Keep functions short and well-named.
-- **TypeScript (frontend):** Use the existing component patterns. Prefer functional React components with hooks. Avoid `any` types where possible.
-- **Commits:** Write clear commit messages. Use conventional prefixes when they fit (`feat:`, `fix:`, `docs:`, `test:`, `chore:`), but do not overthink it.
+If a change affects deployment, also document whether each result is local, preview, or production. A successful build is not evidence that Azure SQL, Redis, WebSockets, storage, or external providers work in a live environment.
 
-### Documentation
+## Code and documentation style
 
-If you notice something in the docs that is wrong, unclear, or missing, a PR to fix it is always welcome. The website lives in a [separate repository](https://github.com/oasis-surveys/oasis-surveys.github.io).
+- **Python:** follow PEP 8, use type hints, and keep service boundaries explicit.
+- **TypeScript:** follow the existing React component patterns and avoid `any` where practical.
+- **Documentation:** distinguish implemented, provisioned, connected, verified, and approved states.
+- **Commits:** use clear, focused messages; conventional prefixes are welcome but optional.
+- **Research safeguards:** keep human decisions, consent, data retention, withdrawal, provider provenance, and uncertainty visible.
 
-## Project structure at a glance
+## Contribution terms
 
-| Directory | What it does |
-|-----------|-------------|
-| `backend/app/api/` | REST and WebSocket endpoints |
-| `backend/app/models/` | SQLAlchemy ORM models |
-| `backend/app/schemas/` | Pydantic request/response schemas |
-| `backend/app/pipeline/` | Pipecat pipeline runner and custom processors |
-| `backend/app/knowledge/` | RAG: document chunking, embedding, retrieval |
-| `backend/tests/` | Backend test suite (pytest) |
-| `frontend/src/pages/` | Dashboard and interview widget pages |
-| `frontend/src/components/` | Shared UI components |
-| `frontend/src/lib/` | API client, utilities, constants |
-| `docker/` | Caddyfile for reverse proxy |
+The repository is distributed under the [GNU Affero General Public License v3.0](LICENSE). By submitting a contribution, you represent that you have the right to submit it and agree that it may be distributed under AGPL-3.0-only as part of this project.
 
-## By contributing
+No copyright assignment is implied by submitting to this fork. Contributors retain copyright in their own contributions unless they separately agree otherwise in writing. This fork policy does not alter the ownership or licensing of pre-existing OASIS code, and it does not replace any terms that the upstream project may apply to contributions submitted directly upstream.
 
-When you submit a pull request, patch, or any other contribution to OASIS, you agree to the following:
+This section is a repository contribution policy, not legal advice. Contributors should check employer or institutional intellectual-property requirements before submitting.
 
-1. **You assign copyright in your contribution to the OASIS project maintainer (Max M. Lang).** This keeps the project under single-owner copyright so the AGPL can be enforced cleanly and so OASIS keeps the option to relicense or dual-license in the future without having to chase down every past contributor for permission. This is the same pattern used by Apache Software Foundation projects, Django (CLA), and many other long-lived open source projects.
+## Project scope
 
-2. **Your contribution is published under AGPL-3.0** (the [LICENSE](LICENSE) file), the same as the rest of OASIS. You can keep using your own contribution under AGPL-3.0 just like everyone else, including in your own forks or projects.
+High-priority contributions improve reliability, researcher experience, methodological transparency, accessibility, governance, security, and deployment reproducibility. Sales, customer-support, advertising, surveillance, deceptive interviewing, and covert participant-profiling features are outside the intended scope.
 
-3. **You have the right to make the contribution.** The work is your own (or you have explicit permission from your employer / institution to contribute under these terms), and it does not violate anyone else's intellectual property.
-
-There is no separate CLA document to sign. Submitting a pull request constitutes acceptance of these terms. If your employer or institution has an IP policy that prevents you from assigning copyright on contributions, open an issue first so we can discuss alternatives (a license grant rather than assignment, an institutional CLA, etc.).
-
-> **Note for past contributors:** Until 2026-05-07, OASIS used an "inbound = outbound" model where contributors retained copyright over their own work. Past contributions made under that model continue to be governed by it. The terms above apply to contributions made from now on.
-
-See the [FAQ](FAQ.md#whats-the-deal-with-the-license) for a plain-English explanation of what AGPL-3.0 means in practice.
-
-## A note on scope
-
-OASIS is a research tool, not an enterprise product. Contributions that improve reliability, researcher experience, and methodological flexibility are high priority. Features aimed at commercial use cases (sales bots, customer support, marketing automation) are out of scope.
-
-## Questions?
-
-If you are not sure whether something is worth a PR, or you want to discuss an idea before writing code, feel free to open an issue or email [max.lang@stx.ox.ac.uk](mailto:max.lang@stx.ox.ac.uk).
+Until the institutional gates in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) are complete, deployment and test contributions must use synthetic data only.

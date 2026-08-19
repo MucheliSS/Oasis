@@ -1,5 +1,5 @@
 """
-OASIS — Rule-based engagement scorer (config-driven).
+Pechu AI — Rule-based engagement scorer (config-driven).
 
 Transparent, tunable thresholds map raw per-turn features to a 0..1 score,
 a coarse label, and a list of per-turn flags. No model, no training data;

@@ -21,8 +21,9 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Set the database URL from application config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Set the database URL from application config. ConfigParser treats percent
+# signs in URL-encoded credentials as interpolation markers unless doubled.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 # MetaData for autogenerate support
 target_metadata = Base.metadata

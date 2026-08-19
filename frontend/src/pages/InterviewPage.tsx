@@ -1,5 +1,5 @@
 /**
- * OASIS — Participant interview widget.
+ * Pechu AI — Participant interview widget.
  *
  * Accessible at /interview/:widgetKey — this is the page a study participant
  * sees when they join a voice or text interview via the shareable link.
@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { widget, type WidgetConfig } from "../lib/api";
+import { websocketUrl, widget, type WidgetConfig } from "../lib/api";
 import { hexToRgba, hexToRgb } from "../lib/colors";
 import { MicCapture, AudioPlayer } from "../lib/audio";
 import { encodeAudioFrame, decodeFrame } from "../lib/pipecat-proto";
@@ -249,8 +249,7 @@ export default function InterviewPage() {
     setProgress(null);
 
     try {
-      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      let wsUrl = `${proto}//${window.location.host}/ws/interview/${widgetKey}`;
+      let wsUrl = websocketUrl(`/ws/interview/${widgetKey}`);
 
       const pid =
         config?.participant_id_mode === "random"
@@ -395,8 +394,7 @@ export default function InterviewPage() {
     setAgentTyping(false);
 
     try {
-      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      let wsUrl = `${proto}//${window.location.host}/ws/chat/${widgetKey}`;
+      let wsUrl = websocketUrl(`/ws/chat/${widgetKey}`);
 
       const pid =
         config?.participant_id_mode === "random"
@@ -1018,7 +1016,7 @@ export default function InterviewPage() {
 
       {/* Branding footer */}
       <p className="mt-16 text-[11px] text-gray-300 tracking-wider uppercase">
-        Powered by OASIS
+        Powered by Pechu AI
       </p>
     </div>
   );

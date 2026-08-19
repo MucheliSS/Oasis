@@ -6,7 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report this. Please fill in as much detail as you can so we can reproduce and fix the issue.
+        Thanks for taking the time to report a Pechu AI problem. Please provide enough detail to reproduce it, but use synthetic examples only. Never include credentials, connection strings, private tenant details, or real participant data.
+
+        The live Vercel frontend is not yet connected to a deployed Azure backend. API-backed failures at pechu.vercel.app may reflect that documented deployment gap.
 
   - type: textarea
     id: description
@@ -43,7 +45,7 @@ body:
   - type: dropdown
     id: component
     attributes:
-      label: Which part of OASIS is affected?
+      label: Which part of Pechu AI is affected?
       options:
         - Admin Dashboard (frontend)
         - Interview Widget (voice)
@@ -60,15 +62,17 @@ body:
   - type: input
     id: version
     attributes:
-      label: OASIS version or commit hash
-      description: Run `git log --oneline -1` in your OASIS directory.
+      label: Pechu AI version or commit hash
+      description: Run `git log --oneline -1` in your project directory.
       placeholder: "e.g. 4ec3b23 or main branch as of 2026-03-14"
 
   - type: dropdown
     id: deployment
     attributes:
-      label: How are you running OASIS?
+      label: How are you running Pechu AI?
       options:
+        - Vercel frontend only (no backend connected)
+        - Vercel frontend with Azure backend
         - Docker Compose on local machine
         - Docker Compose on a remote server / VM
         - Cloud VM (AWS, GCP, Azure, etc.)
@@ -110,4 +114,6 @@ body:
         - label: I have searched existing issues to make sure this is not a duplicate
           required: true
         - label: I have redacted any API keys or sensitive information from logs and config
+          required: true
+        - label: I have not included real participant data or identifiable research material
           required: true

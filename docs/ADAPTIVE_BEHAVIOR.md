@@ -1,5 +1,10 @@
 # Adaptive behavior
 
+> **Status:** Adaptive behavior is implemented in source. This document does
+> not claim it is active at [pechu.vercel.app](https://pechu.vercel.app); the
+> hosted backend is not yet provisioned or connected. Keep testing synthetic
+> until institutional, ethics, privacy, and security approvals are complete.
+
 This document describes adaptive behavior: how the engagement signals can be
 used to adjust the agent during an interview, exactly what is sent to the model
 when an action fires, how it is configured, and how every action is recorded
@@ -85,7 +90,7 @@ Pace actions have a numeric speed instead of an instruction:
 
 Speed values are clamped to the 0.7–1.2 range.
 
-### Style matching ("assimilation")
+### Style matching
 
 The `match_style` action makes the agent mirror the participant's formality,
 sentence length, and energy from the moment it fires. Attach it to a trigger
@@ -111,16 +116,17 @@ differ in *how* they change speed — and that difference is audible:
 | Self-hosted (OpenAI-compatible) | Numeric `speed`; behavior depends on your server | Varies |
 | Azure, text chat | Not applied | The action is still recorded, with a note |
 
-OASIS picks the mechanism automatically: agents using OpenAI `gpt-4o-*` TTS
-get instruction-based pacing (no time-stretch artifacts); everything else gets
-the numeric parameter. The audit row records which mechanism was used
+Pechu AI selects the mechanism automatically: agents using OpenAI `gpt-4o-*`
+TTS get instruction-based pacing; everything else gets the numeric parameter.
+The audit row records which mechanism was used
 (`detail.method` is `voice_instructions` or `speed`).
 
 ## Shadow and live modes
 
 - **Shadow (default)** — the policy is evaluated and every intended action is
   recorded, but nothing is applied. The conversation is unchanged. Use this to
-  review what the policy *would* do on real sessions before turning it on.
+  review what the policy *would* do on synthetic or specifically approved
+  sessions before considering live use.
 - **Live** — actions are applied during the interview. Prompt actions inject
   the guidance note; pace actions change speaking pace. Sessions where live
   adaptation can occur are flagged (`sessions.adaptive_active`), and every
@@ -153,6 +159,10 @@ flags already produced by the engagement feature:
 - Adaptive behavior requires engagement tracking to be on for the agent.
 - The policy is rule-based and readable. There is no model and no training
   data; you can always explain why an action fired.
+- Trigger names such as `sustained_disengagement` describe rule output, not a
+  diagnosis of fatigue, emotion, competence, truthfulness, or willingness.
+  Timing, answer length, filler words, language, disability, device quality,
+  and interview context can all affect the signals.
 
 ## How to enable it
 
@@ -162,7 +172,9 @@ flags already produced by the engagement feature:
    **Shadow** mode.
 3. Review the rules: each shows its trigger, action, the exact instruction
    that will be injected (editable), and a cooldown. Adjust freely.
-4. Optionally switch the mode to **Live** to apply actions.
+4. Keep **Shadow** for synthetic validation. Switch to **Live** only when the
+   protocol, exact rule text, disclosure, stopping rules, and human oversight
+   have received the required approvals.
 5. Save the agent.
 
 ## How it works
@@ -184,11 +196,9 @@ policy is stored in `agents.adaptive_policy` (JSON) alongside
 `agents.adaptive_enabled`. Whether a given session could be adapted live is
 stored in `sessions.adaptive_active`.
 
-Migrations add the table and columns:
-
-```
-alembic upgrade head
-```
+The single-VM Docker stack runs Alembic migrations when the backend starts.
+Other deployments should apply the reviewed migration as a controlled release
+step before serving traffic.
 
 ## Reading the data
 
@@ -202,7 +212,7 @@ A badge shows whether the session ran in live or shadow mode.
 ### API
 
 ```
-GET /studies/{study_id}/agents/{agent_id}/sessions/{session_id}/engagement
+GET /api/studies/{study_id}/agents/{agent_id}/sessions/{session_id}/engagement
 ```
 
 The response includes `adaptive_active` and an `adaptive_actions` list.
@@ -217,8 +227,9 @@ The response includes `adaptive_active` and an `adaptive_actions` list.
 
 ## Consent and ethics
 
-In live mode the agent changes its behavior in response to inferred
-engagement. This is a more involved intervention than passive measurement.
-Disclose it in your participant information and ethics or IRB review, keep the
-recorded action log for transparency, and prefer shadow mode while validating
-a policy.
+In live mode the agent changes its behavior in response to heuristic signals.
+That is an intervention, not passive measurement. Disclose it in participant
+information and ethics or IRB review, retain the action log, define a human
+monitor and stopping rule, and validate in shadow mode first. Do not use these
+signals for diagnosis, eligibility, performance assessment, participant
+exclusion, or safety decisions.

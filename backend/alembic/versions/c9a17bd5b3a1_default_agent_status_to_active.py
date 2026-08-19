@@ -16,6 +16,11 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # New Azure SQL databases start with the final default in the base
+    # migration. Avoid adding a second SQL Server default constraint.
+    if op.get_bind().dialect.name == "mssql":
+        return
+
     # Flip the column-level default so new rows (including those inserted via
     # raw SQL or future ORM defaults that fall back on the column default)
     # land as ACTIVE. Existing rows are untouched.
@@ -31,6 +36,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "mssql":
+        return
+
     op.alter_column(
         "agents",
         "status",

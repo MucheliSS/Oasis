@@ -29,6 +29,9 @@ from app.auth import create_token
 from app.config import settings
 
 
+TEST_ORIGIN_HEADERS = {"origin": "https://testserver"}
+
+
 @pytest.fixture
 def app_no_lifespan(monkeypatch) -> FastAPI:
     """Minimal FastAPI app with just the monitor router and no lifespan.
@@ -70,7 +73,8 @@ class TestMonitorAuthDisabled:
         assert settings.auth_enabled is False
         with TestClient(app_no_lifespan) as tc:
             with tc.websocket_connect(
-                f"/ws/monitor/{fresh_session_id}"
+                f"/ws/monitor/{fresh_session_id}",
+                headers=TEST_ORIGIN_HEADERS,
             ) as ws:
                 msg = ws.receive_json()
                 assert msg["type"] == "error"
@@ -89,7 +93,8 @@ class TestMonitorAuthEnabled:
         with TestClient(app_no_lifespan) as tc:
             with pytest.raises(WebSocketDisconnect) as excinfo:
                 with tc.websocket_connect(
-                    f"/ws/monitor/{fresh_session_id}"
+                    f"/ws/monitor/{fresh_session_id}",
+                    headers=TEST_ORIGIN_HEADERS,
                 ) as ws:
                     ws.receive_json()
             assert excinfo.value.code == 4401
@@ -98,7 +103,23 @@ class TestMonitorAuthEnabled:
         with TestClient(app_no_lifespan) as tc:
             with pytest.raises(WebSocketDisconnect) as excinfo:
                 with tc.websocket_connect(
-                    f"/ws/monitor/{fresh_session_id}?token=not-a-jwt"
+                    f"/ws/monitor/{fresh_session_id}?token=not-a-jwt",
+                    headers=TEST_ORIGIN_HEADERS,
+                ) as ws:
+                    ws.receive_json()
+            assert excinfo.value.code == 4401
+
+    def test_long_lived_session_token_is_rejected(
+        self,
+        app_no_lifespan,
+        fresh_session_id,
+    ):
+        token = create_token("admin")
+        with TestClient(app_no_lifespan) as tc:
+            with pytest.raises(WebSocketDisconnect) as excinfo:
+                with tc.websocket_connect(
+                    f"/ws/monitor/{fresh_session_id}?token={token}",
+                    headers=TEST_ORIGIN_HEADERS,
                 ) as ws:
                     ws.receive_json()
             assert excinfo.value.code == 4401
@@ -107,10 +128,11 @@ class TestMonitorAuthEnabled:
         # Valid token → the gate accepts the upgrade. Since the session
         # doesn't exist, the server then sends an in-band error frame and
         # closes with 4004 — proving the auth gate let it through.
-        token = create_token("admin")
+        token = create_token("admin", expires_seconds=60, purpose="websocket")
         with TestClient(app_no_lifespan) as tc:
             with tc.websocket_connect(
-                f"/ws/monitor/{fresh_session_id}?token={token}"
+                f"/ws/monitor/{fresh_session_id}?token={token}",
+                headers=TEST_ORIGIN_HEADERS,
             ) as ws:
                 msg = ws.receive_json()
                 assert msg["type"] == "error"

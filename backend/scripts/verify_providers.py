@@ -15,7 +15,7 @@ from app.providers.smoke import run_configured_smoke_tests
 
 
 async def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify configured OASIS providers")
+    parser = argparse.ArgumentParser(description="Verify configured Pechu AI providers")
     parser.add_argument(
         "--dry-run",
         action="store_true",

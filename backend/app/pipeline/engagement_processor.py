@@ -1,5 +1,5 @@
 """
-OASIS — Engagement metrics processor (modular voice pipeline).
+Pechu AI — Engagement metrics processor (modular voice pipeline).
 
 Observe-only FrameProcessor. It watches the frames already flowing through
 the pipeline, computes per-turn participant features, scores them with the

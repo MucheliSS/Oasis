@@ -1,5 +1,5 @@
 """
-OASIS — WebSocket endpoint for live interviews.
+Pechu AI — WebSocket endpoint for live interviews.
 
 When a participant opens the widget, the frontend connects to:
     ws://host/ws/interview/{widget_key}?pid=<optional>
@@ -28,6 +28,7 @@ from app.audio.storage import recording_enabled_for_agent
 from app.providers.validate import validate_agent_pipeline_config
 from app.realtime import publish_transcript_event
 from app.session_manager import register_session, unregister_session
+from app.websocket_security import require_browser_websocket_origin
 
 router = APIRouter()
 
@@ -48,6 +49,8 @@ async def interview_ws(
     The browser widget connects here and streams raw PCM audio
     via the Pipecat protobuf serialiser.
     """
+    if not await require_browser_websocket_origin(websocket):
+        return
     await websocket.accept()
 
     # ── 1. Resolve agent by widget_key ─────────────────────────────

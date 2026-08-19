@@ -1,5 +1,5 @@
 /**
- * OASIS — Settings page.
+ * Pechu AI — Settings page.
  *
  * Allows admins to view/update API keys at runtime without restarting.
  * Dashboard overrides take priority over .env values.
@@ -182,7 +182,7 @@ const AUDIO_STORAGE_INFO: Record<
   },
   audio_s3_prefix: {
     label: "S3 key prefix",
-    description: "Folder prefix inside the bucket (default: oasis-recordings).",
+    description: "Folder prefix inside the bucket (default: pechu-recordings).",
     inputType: "text",
   },
   audio_s3_region: {

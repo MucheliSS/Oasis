@@ -1,15 +1,16 @@
 """
-OASIS — FastAPI application entry point.
+Pechu AI — FastAPI application entry point.
 """
 
 from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from fastapi import Depends
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.router import api_router
@@ -20,6 +21,36 @@ from app.api.twilio import router as twilio_router
 from app.config import settings
 from app.database import engine, get_db
 from app.redis import close_redis, get_redis
+from app.websocket_security import origin_is_allowed
+
+
+def production_configuration_errors() -> list[str]:
+    """Return fail-closed configuration errors for an internet deployment."""
+    if settings.app_env.lower() != "production":
+        return []
+
+    errors: list[str] = []
+    if settings.debug:
+        errors.append("DEBUG must be false")
+    if (
+        settings.secret_key == "change-me-to-a-random-secret-key"
+        or len(settings.secret_key) < 32
+    ):
+        errors.append("SECRET_KEY must contain at least 32 characters")
+    if not settings.auth_enabled:
+        errors.append("AUTH_ENABLED must be true")
+    if len(settings.auth_password) < 12:
+        errors.append("AUTH_PASSWORD must contain at least 12 characters")
+    if not settings.cors_origin_list:
+        errors.append("CORS_ORIGINS must list at least one HTTPS origin")
+    elif any(
+        not origin_is_allowed(origin, settings.cors_origin_list)
+        for origin in settings.cors_origin_list
+    ):
+        errors.append("CORS_ORIGINS must contain exact HTTPS origins without paths")
+    if settings.twilio_auth_token and not settings.public_base_url.startswith("https://"):
+        errors.append("PUBLIC_BASE_URL must be HTTPS when Twilio is configured")
+    return errors
 
 
 @asynccontextmanager
@@ -29,6 +60,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     from app.session_manager import session_cleanup_loop
 
     # ── Startup ──
+    security_errors = production_configuration_errors()
+    if security_errors:
+        raise RuntimeError(
+            "Unsafe production configuration: " + "; ".join(security_errors)
+        )
+
     # Verify Redis is reachable
     redis = await get_redis()
     await redis.ping()
@@ -57,10 +94,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ── CORS (permissive for development) ──
+# ── CORS ──
+allowed_origins = settings.cors_origin_list
+if settings.debug:
+    allowed_origins = list(dict.fromkeys([
+        *allowed_origins,
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"] if settings.debug else [],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -144,31 +189,39 @@ async def widget_config(widget_key: str, db: AsyncSession = Depends(get_db)):
 
 
 # ── Health Check ─────────────────────────────────────────────
+@app.get("/api/live", tags=["system"])
+async def liveness_check():
+    """Process-level liveness probe that does not touch external services."""
+    return {"live": True, "service": settings.app_name}
+
+
 @app.get("/api/health", tags=["system"])
-async def health_check():
+async def health_check(
+    db: AsyncSession = Depends(get_db),
+    redis=Depends(get_redis),
+):
     """
     Verify that the API, database, and Redis are all reachable.
     Returns service-level status for each dependency.
     """
     status: dict[str, str] = {"api": "ok"}
 
-    # Check PostgreSQL
+    # Check the configured database without returning exception details to clients.
     try:
-        async with engine.connect() as conn:
-            await conn.execute(
-                __import__("sqlalchemy").text("SELECT 1")
-            )
+        await db.execute(text("SELECT 1"))
         status["database"] = "ok"
-    except Exception as exc:
-        status["database"] = f"error: {exc}"
+    except Exception:
+        status["database"] = "error"
 
     # Check Redis
     try:
-        redis = await get_redis()
         await redis.ping()
         status["redis"] = "ok"
-    except Exception as exc:
-        status["redis"] = f"error: {exc}"
+    except Exception:
+        status["redis"] = "error"
 
     healthy = all(v == "ok" for v in status.values())
-    return {"healthy": healthy, "services": status}
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={"healthy": healthy, "services": status},
+    )

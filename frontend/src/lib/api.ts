@@ -1,5 +1,5 @@
 /**
- * OASIS — API client utility.
+ * Pechu AI — API client utility.
  *
  * Thin wrapper around fetch for communicating with the FastAPI backend.
  */
@@ -8,13 +8,48 @@ import { formatApiError } from "./apiErrors";
 
 export { formatApiError, localDateEndIso, localDateStartIso, isValidWidgetHexColor, parseWidgetHexColor } from "./apiErrors";
 
-const BASE = "/api";
+const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || "").trim().replace(/\/+$/, "");
+const BASE = `${API_ORIGIN}/api`;
+
+// A same-origin API is valid for Docker/Caddy deployments. Vercel needs an
+// explicit external backend because its SPA rewrite otherwise serves HTML for
+// `/api` requests.
+export const backendConnectionPending =
+  !API_ORIGIN &&
+  typeof window !== "undefined" &&
+  window.location.hostname.endsWith(".vercel.app");
+
+export function apiUrl(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${BASE}${normalized}`;
+}
+
+export function absoluteApiUrl(path: string): string {
+  return new URL(apiUrl(path), window.location.origin).toString();
+}
+
+export function websocketUrl(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const origin = API_ORIGIN || window.location.origin;
+  const url = new URL(normalized, `${origin}/`);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
+}
 
 // ── Auth token management ─────────────────────────────────────
-const TOKEN_KEY = "oasis_auth_token";
+const TOKEN_KEY = "pechu_auth_token";
+const LEGACY_TOKEN_KEY = "oasis_auth_token";
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  const current = localStorage.getItem(TOKEN_KEY);
+  if (current) return current;
+
+  const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
+  if (legacy) {
+    localStorage.setItem(TOKEN_KEY, legacy);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  }
+  return legacy;
 }
 
 export function setAuthToken(token: string): void {
@@ -23,6 +58,7 @@ export function setAuthToken(token: string): void {
 
 export function clearAuthToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
 }
 
 async function request<T>(
@@ -39,7 +75,7 @@ async function request<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(apiUrl(path), {
     ...options,
     headers,
   });
@@ -77,6 +113,11 @@ export interface LoginResponse {
   expires_in: number;
 }
 
+export interface WebSocketTicketResponse {
+  token: string;
+  expires_in: number;
+}
+
 export const auth = {
   login: (username: string, password: string) =>
     request<LoginResponse>("/auth/login", {
@@ -85,6 +126,9 @@ export const auth = {
     }),
 
   status: () => request<AuthStatusResponse>("/auth/status"),
+
+  websocketTicket: () =>
+    request<WebSocketTicketResponse>("/auth/ws-ticket", { method: "POST" }),
 };
 
 // ── Types ────────────────────────────────────────────────────

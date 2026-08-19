@@ -45,7 +45,7 @@ export function isValidWidgetHexColor(hex: string): boolean {
   return HEX_COLOR_RE.test(hex.trim());
 }
 
-/** Parse #RRGGBB or return fallback (default OASIS teal). */
+/** Parse #RRGGBB or return fallback (default Pechu teal). */
 export function parseWidgetHexColor(hex: string, fallback = "#0D7377"): string {
   const trimmed = hex.trim();
   return isValidWidgetHexColor(trimmed) ? trimmed : fallback;

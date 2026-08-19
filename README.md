@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="oasis-logo-removedbg.png" alt="OASIS Logo" width="200"/>
+  <img src="frontend/public/pechu-mark.svg" alt="Pechu AI mark" width="112"/>
 </p>
 
-<h1 align="center">OASIS</h1>
-<h3 align="center">Open Agentic Survey Interview System</h3>
+<h1 align="center">Pechu AI</h1>
+<h3 align="center">Conversational research interviews, thoughtfully guided</h3>
 
 <p align="center">
-  Self-hosted platform for AI-powered conversational interviews.
+  Research-oriented platform for AI-powered conversational interviews.
   <br/>
   Voice and text. Any model provider. Your infrastructure, your data.
 </p>
@@ -21,24 +21,29 @@
   <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker"/>
   <img src="https://img.shields.io/badge/Pipecat-AI_Pipeline-black" alt="Pipecat"/>
   <img src="https://img.shields.io/badge/LiteLLM-Multi_Provider-orange" alt="LiteLLM"/>
-  <a href="https://doi.org/10.5281/zenodo.20619426"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.20619426.svg" alt="DOI"></a>
 </p>
 
 <p align="center">
-  <a href="https://oasis-surveys.github.io">Website</a> · <a href="https://oasis-surveys.github.io/docs">Docs</a> · <a href="FAQ.md">FAQ</a> · <a href="https://oasis-surveys.github.io/about">About</a> · <a href="https://oasis-surveys.github.io/license">License</a>
+  <a href="https://pechu.vercel.app">Live frontend</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="docs/VERCEL.md">Deployment</a> · <a href="FAQ.md">FAQ</a>
 </p>
 
 ---
 
-## What is OASIS?
+## What is Pechu AI?
 
-OASIS lets you run conversational AI interviews from your own infrastructure. Define a study, configure an agent with a system prompt and model, share a link with participants. Transcripts are stored in your database. You control the data, the models, and the pipeline.
+Pechu AI is an open-source platform for conversational research interviews. Define a study, configure an agent with a system prompt and model, and share an interview link with participants. The backend stores transcripts and session data in infrastructure you control.
 
-Built because existing tools for conversational AI aren't designed for research. Things like follow-up probing, semi-structured interview guides, participant tracking, and study-level organization are afterthoughts in commercial platforms. OASIS puts them front and center.
+The project supports follow-up probing, semi-structured interview guides, participant tracking, study-level organization, voice and text modalities, and auditable adaptive behavior.
 
-> OASIS launched in March 2026. It works, but it's a young project. If something breaks, [open an issue](https://github.com/oasis-surveys/oasis-platform/issues/new?template=bug_report.yml).
+> **Current deployment status (19 August 2026):** the branded Vite frontend is deployed at [pechu.vercel.app](https://pechu.vercel.app) and verified through authorized access. Vercel Authentication currently gates anonymous visitors. The Azure backend has not yet been provisioned or connected, so API-backed workflows are not operational on that URL. The repository contains the backend and Azure SQL compatibility work, but a live database migration and end-to-end cloud verification remain pending. Use synthetic data only until the documented institutional approvals are complete.
+
+Pechu AI is derived from [OASIS: Open Agentic Survey Interview System](https://github.com/oasis-surveys/oasis-platform). The original copyright, AGPL-3.0 license, notice, and citation metadata are retained. See [License and upstream provenance](#license-and-upstream-provenance).
 
 ## Demo
+
+These workflow recordings come from the upstream interface and predate the
+Pechu AI visual rebrand. The study, agent, and data-management flow remains a
+useful reference, but labels and styling may differ from the current frontend.
 
 <p align="center">
   <strong>1. Setup a Study</strong><br/><br/>
@@ -65,46 +70,30 @@ https://github.com/user-attachments/assets/bbf5a613-a28a-4dd0-a962-9250ac1f05a1
 - **Semi-structured mode.** Define question guides with follow-up probes and transition logic. The agent follows a structured backbone while keeping conversation natural.
 - **Multi-provider.** OpenAI, Google Gemini, Scaleway, Azure, GCP Vertex, or any LiteLLM-compatible provider. Custom model IDs supported.
 - **Self-hosted STT/TTS.** OpenAI Whisper, Deepgram, ElevenLabs, Cartesia, Scaleway, or bring your own OpenAI-compatible server.
-- **Knowledge base (RAG).** Upload documents, OASIS chunks and embeds them with pgvector. Agents can retrieve relevant context during interviews. Embeddings work with OpenAI or any self-hosted server.
+- **Knowledge base (RAG).** Upload documents for chunking and embedding. Agents can retrieve relevant context during interviews. Embeddings work with OpenAI or a compatible self-hosted server.
 - **Engagement metrics & adaptive behavior.** Per-turn engagement scoring for voice and text (lexical, latency, energy signals), plus an opt-in rule-based policy that can offer breaks, soften questions, or adjust speaking pace — shadow mode by default, every action audited.
 - **Research-first.** Study-level organization, participant identifiers (random/predefined/self-reported), diarized transcripts, session analytics, data export.
 - **Phone interviews (beta).** Twilio Media Streams for incoming calls.
-- **Self-hosted.** Everything in Docker. No data leaves your infra unless you point at external APIs. Optional dashboard auth.
+- **Deployable on your infrastructure.** The complete stack can run with Docker Compose. The recommended cloud design separates the Vercel frontend from the Azure backend and data services.
 
 See the [FAQ](FAQ.md) for questions about self-hosting, HPC clusters, European cloud providers, and running with fully open-source models.
 
 ## Architecture
 
-Five Docker containers on one internal network:
+The recommended cloud topology is:
 
-| Container | Stack | Role |
-|-----------|-------|------|
-| **Caddy** | Caddy 2 | Reverse proxy, auto HTTPS |
-| **Frontend** | React, Tailwind, Nginx | Dashboard + interview widget |
-| **Backend** | FastAPI, Pipecat, LiteLLM | WebSocket transport, AI pipeline, REST API |
-| **PostgreSQL** | pgvector/pg16 | Configs, transcripts, participant data, embeddings |
-| **Redis** | Redis 7 | Sessions, real-time pub/sub, API key overrides |
-
-```
-┌──────────────────────────────────────────────────────────┐
-│                     Caddy (ports 80/443)                 │
-│                    ┌──────────┬──────────┐               │
-│                    │ Frontend │ Backend  │               │
-│                    │ (React)  │ (FastAPI)│               │
-│                    └────┬─────┴────┬─────┘               │
-│                         │          │                     │
-│                    ┌────┴────┐ ┌───┴───┐                 │
-│                    │PostgreSQL│ │ Redis │                 │
-│                    └─────────┘ └───────┘                 │
-└──────────────────────────────────────────────────────────┘
+```text
+Browser -- HTTPS static assets --> Vercel: Pechu AI Vite frontend
+Browser -- HTTPS/WSS -----------> Azure Container Apps: FastAPI/Pipecat backend
+                                     -> Azure SQL through managed identity
+                                     -> managed Redis
+                                     -> approved private object storage
+                                     -> configured AI and speech providers
 ```
 
-How the pieces fit together, including the three interview pipelines and
-where models run (cloud providers or your own hardware):
+Only the frontend is currently live. The Azure Container Apps backend, managed identity, managed Redis, durable audio storage, and live Azure SQL schema are not yet provisioned or verified. See [Architecture](docs/ARCHITECTURE.md) for the component and status matrix, [Vercel deployment](docs/VERCEL.md) for the staged release sequence, and [Azure SQL](docs/AZURE_SQL.md) for migration controls.
 
-<p align="center">
-  <img src="misc/system-diagram.svg" alt="OASIS system overview: participant and researcher connect through Caddy to the React frontend and the FastAPI backend, which runs three interview pipelines (modular voice, voice-to-voice, text chat) against cloud AI providers or locally hosted models, with PostgreSQL, Redis, and audio storage underneath" width="920"/>
-</p>
+The repository also retains the original five-service Docker Compose option—Caddy, frontend, backend, PostgreSQL, and Redis—for local development or a controlled single-VM deployment.
 
 All three interview pipelines live in the backend. Modular voice and text chat
 share the same engagement and adaptive processors; voice-to-voice trades that
@@ -112,7 +101,7 @@ flexibility for the lowest latency.
 
 ### Engagement metrics & adaptive behavior
 
-OASIS can score participant engagement on every turn (word count, hedging,
+Pechu AI can score participant engagement on every turn (word count, hedging,
 response latency, voiced energy) and — optionally — adapt the agent with a
 rule-based, fully audited policy. It ships in a non-acting shadow mode by
 default, so you can review what the policy *would* do before letting it touch
@@ -132,8 +121,8 @@ You need Docker and an OpenAI API key. That's the minimum to run a complete text
 ### 1. Clone and configure
 
 ```bash
-git clone https://github.com/oasis-surveys/oasis-platform.git
-cd oasis-platform
+git clone https://github.com/MucheliSS/Oasis.git
+cd Oasis
 cp .env.example .env
 ```
 
@@ -144,7 +133,7 @@ OPENAI_API_KEY=sk-...
 SECRET_KEY=some-random-secret
 ```
 
-That's enough to start. With just an OpenAI key you get text chat, voice (Whisper STT + GPT-4o-mini-tts), and voice-to-voice (gpt-realtime). Add `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY`, `GOOGLE_API_KEY`, etc. later if you want those providers.
+That's enough to start. With just an OpenAI key, the source defaults to GPT-5.6 Luna for text, Realtime Whisper plus GPT-4o Mini TTS for modular voice, and GPT Realtime 2.1 Mini for voice-to-voice. Add `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY`, `GOOGLE_API_KEY`, etc. later if you want those providers. Provider access and model availability must still be verified for your account.
 
 ### 2. Start it
 
@@ -154,10 +143,10 @@ docker compose up -d
 
 Open `http://localhost`. The dashboard is there.
 
-### 3. Run your first study (under a minute)
+### 3. Run a synthetic first study
 
 1. Click **New Study**, give it a name.
-2. Click **From Template** and pick one of the four research templates (semi-structured qualitative, cognitive interview pretest, open-ended survey follow-up, or telephone survey).
+2. Click **From Template** and pick one of the five research templates (semi-structured qualitative, structured topic-guide, cognitive interview pretest, open-ended survey follow-up, or telephone survey).
 3. The agent is **Active by default**. Copy the share link from the agent page.
 4. Open the link in a new tab to take the interview yourself, or send it to participants.
 
@@ -165,18 +154,27 @@ Transcripts appear live under the session in the dashboard. Export to CSV/JSON w
 
 ---
 
-## Deploy to a real server
+## Deployment
 
-Local testing works? Put OASIS on the internet so participants can actually take interviews. The repo ships a one-command installer that takes a fresh Ubuntu 24.04 VM and turns it into a working OASIS install with HTTPS, a firewall, and auto-security-updates in about 8 minutes. Hetzner Cloud in the EU costs around €5/mo.
+The Pechu AI frontend is deployed at [pechu.vercel.app](https://pechu.vercel.app), but Vercel Authentication currently protects it from anonymous access and it is not yet connected to a deployed backend. Do not treat the current URL as a publicly released or end-to-end research service.
+
+The recommended hosted path is Vercel for the frontend and Azure Container Apps for the long-running FastAPI/Pipecat backend, with Azure SQL Database, managed Redis, and approved private storage. Follow the staged sequence in [`docs/VERCEL.md`](docs/VERCEL.md); do not place backend or database secrets in Vercel.
+
+The repository also retains the original single-VM installer for Docker-based testing or controlled self-hosting:
 
 ```bash
 ssh root@your-server-ip
-curl -fsSL https://raw.githubusercontent.com/oasis-surveys/oasis-platform/main/scripts/install.sh | bash
+curl -fsSLo /tmp/pechu-install.sh \
+  https://raw.githubusercontent.com/MucheliSS/Oasis/main/scripts/install.sh
+less /tmp/pechu-install.sh
+sudo bash /tmp/pechu-install.sh
 ```
 
-Step-by-step guide (Hetzner signup, DNS, the SSH part): [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It is genuinely step-by-step. Follow it in order and you will not get stuck.
+The single-VM guide is [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It describes the legacy-compatible Docker path, not the current Vercel/Azure target.
 
-If you are a research group and you want help with deployment, OASIS runs a [pilot program](mailto:max.lang@stx.ox.ac.uk?subject=OASIS%20pilot%20program). Email me and I will help you get set up.
+New installations use `/opt/pechu` and `PECHU_*` overrides. The installer still accepts `OASIS_REPO_URL`, `OASIS_REPO_BRANCH`, and `/opt/oasis` for compatibility with existing installations. These identifiers are not the customer-facing Pechu AI brand.
+
+The split cloud architecture is not a direct import of `docker-compose.yml`. Azure deployment requires separately provisioned identity, data, cache, storage, network, and secret-management resources.
 
 ### Going further
 
@@ -185,7 +183,7 @@ See `.env.example` for every option (Google, Scaleway, Azure, GCP Vertex, self-h
 ## Project Structure
 
 ```
-oasis/
+pechu-ai/
 ├── backend/
 │   ├── app/
 │   │   ├── api/          # REST + WebSocket endpoints
@@ -223,7 +221,7 @@ cd backend && pip install -r requirements.txt && pytest tests/ -v --cov=app
 cd frontend && npm install && npx vitest run
 ```
 
-CI runs on every push + weekly scheduled run.
+CI runs for pushes and pull requests targeting `main` or `develop`. The larger scheduled suite is evaluated weekly and runs every third ISO week; it can also be started manually.
 
 ## Why
 
@@ -238,19 +236,20 @@ Commercial conversational AI platforms are built for support and sales. Research
 
 Contributions welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
-- [Bug reports](https://github.com/oasis-surveys/oasis-platform/issues/new?template=bug_report.yml)
-- [Feature requests](https://github.com/oasis-surveys/oasis-platform/issues/new?template=feature_request.yml)
-- Questions: [max.lang@stx.ox.ac.uk](mailto:max.lang@stx.ox.ac.uk)
+- [Open an issue in this repository](https://github.com/MucheliSS/Oasis/issues/new/choose)
+- Keep reports synthetic and redact credentials, participant information, and private institutional details.
 
-## License
+## License and upstream provenance
 
-OASIS is licensed under the **GNU Affero General Public License v3 (AGPL-3.0)**.
+Pechu AI is a modified distribution of **OASIS: Open Agentic Survey Interview System**. The original OASIS work is copyright © 2025–2026 Max M. Lang and is licensed under the **GNU Affero General Public License v3 (AGPL-3.0)**. The Pechu AI modifications are distributed under the same license.
 
-You're free to use, modify, and distribute OASIS for any purpose, including funded academic research. If you deploy a modified version as a network service, you must make your changes available under the same license. That's the deal.
+If you provide a modified version as a network service, the AGPL source-availability requirements apply. Retain the [LICENSE](LICENSE) and [NOTICE](NOTICE) files and make the corresponding source available to users of the service.
 
-See the full [LICENSE](LICENSE) file for details and the [FAQ](FAQ.md#whats-the-deal-with-the-license) for a plain-English explanation. If you use OASIS in your research, a citation would be appreciated (see below).
+See [LICENSE](LICENSE), [NOTICE](NOTICE), and the [FAQ](FAQ.md#whats-the-deal-with-the-license). This summary is not legal advice.
 
-## Citation
+### Upstream OASIS citation
+
+Do not attribute Pechu AI modifications to the original OASIS author. When the upstream software is relevant to published work, retain its original citation:
 
 ```bibtex
 @software{lang2026oasis,

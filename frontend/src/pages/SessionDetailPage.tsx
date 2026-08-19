@@ -1,12 +1,14 @@
 /**
- * OASIS — Session transcript viewer with live streaming.
+ * Pechu AI — Session transcript viewer with live streaming.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   sessions,
+  auth,
   getAuthToken,
+  websocketUrl,
   type SessionDetail,
   type SessionAudioManifest,
   type EngagementSummary,
@@ -34,7 +36,7 @@ const ENGAGEMENT_EVENT_LABELS: Record<string, string> = {
   recovery_after_dip: "Recovery after a dip",
 };
 
-const WS_MONITOR_URL = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws/monitor`;
+const WS_MONITOR_URL = websocketUrl("/ws/monitor");
 
 /**
  * Simple markdown-to-HTML renderer for transcript display.
@@ -161,57 +163,96 @@ export default function SessionDetailPage() {
   useEffect(() => {
     if (!isLive || !sessionId) return;
 
-    // Attach JWT as a query param when present — the monitor endpoint reads
-    // ?token=… and rejects with close code 4401 when AUTH_ENABLED=true.
-    const token = getAuthToken();
-    const url = token
-      ? `${WS_MONITOR_URL}/${sessionId}?token=${encodeURIComponent(token)}`
-      : `${WS_MONITOR_URL}/${sessionId}`;
-    const socket = new WebSocket(url);
-    ws.current = socket;
+    let disposed = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let reconnectAttempts = 0;
 
-    socket.onopen = () => setLiveStatus("connected");
-
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        if (data.type === "transcript") {
-          setLiveEntries((prev) => {
-            if (prev.some((e) => e.sequence === data.sequence)) return prev;
-            return [
-              ...prev,
-              {
-                role: data.role,
-                content: data.content,
-                sequence: data.sequence,
-                spoken_at: data.spoken_at,
-              },
-            ];
-          });
-        } else if (data.type === "session_ended") {
-          setIsLive(false);
-          setLiveStatus("ended");
-          if (studyId && agentId && sessionId) {
-            sessions.get(studyId, agentId, sessionId).then(setSession);
+    const connect = async () => {
+      // Attach JWT as a query param when present — the monitor endpoint reads
+      // a short-lived, purpose-bound ticket and rejects with close code 4401
+      // when AUTH_ENABLED=true. This limits exposure in intermediary URL logs.
+      let token: string | null = null;
+      if (getAuthToken()) {
+        try {
+          token = (await auth.websocketTicket()).token;
+        } catch {
+          if (!disposed) {
+            setLiveStatus("error");
+            setIsLive(false);
           }
+          return;
         }
-      } catch (e) {
-        console.error("Failed to parse monitor message:", e);
       }
+      if (disposed) return;
+
+      const url = token
+        ? `${WS_MONITOR_URL}/${sessionId}?token=${encodeURIComponent(token)}`
+        : `${WS_MONITOR_URL}/${sessionId}`;
+      const socket = new WebSocket(url);
+      ws.current = socket;
+
+      socket.onopen = () => {
+        reconnectAttempts = 0;
+        setLiveStatus("connected");
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+
+          if (data.type === "transcript") {
+            setLiveEntries((prev) => {
+              if (prev.some((e) => e.sequence === data.sequence)) return prev;
+              return [
+                ...prev,
+                {
+                  role: data.role,
+                  content: data.content,
+                  sequence: data.sequence,
+                  spoken_at: data.spoken_at,
+                },
+              ];
+            });
+          } else if (data.type === "session_ended") {
+            setIsLive(false);
+            setLiveStatus("ended");
+            if (studyId && agentId && sessionId) {
+              sessions.get(studyId, agentId, sessionId).then(setSession);
+            }
+          }
+          // `ping` frames keep managed ingress connections active and do not
+          // require an application-level response.
+        } catch (e) {
+          console.error("Failed to parse monitor message:", e);
+        }
+      };
+
+      socket.onclose = (event) => {
+        if (ws.current === socket) ws.current = null;
+        if (disposed) return;
+
+        // Application-level closes (auth/origin/session errors) need a user or
+        // configuration change; retrying them would create a tight loop.
+        if (event.code >= 4000) {
+          setLiveStatus("disconnected");
+          setIsLive(false);
+          return;
+        }
+
+        setLiveStatus("reconnecting");
+        const delay = Math.min(1000 * 2 ** reconnectAttempts, 10000);
+        reconnectAttempts += 1;
+        reconnectTimer = setTimeout(() => void connect(), delay);
+      };
+      socket.onerror = () => setLiveStatus("reconnecting");
     };
 
-    socket.onclose = () => {
-      setLiveStatus((s) => (s === "ended" ? s : "disconnected"));
-      setIsLive(false);
-    };
-    socket.onerror = () => {
-      setLiveStatus("error");
-      setIsLive(false);
-    };
+    void connect();
 
     return () => {
-      socket.close();
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws.current?.close();
       ws.current = null;
     };
   }, [isLive, sessionId, studyId, agentId]);

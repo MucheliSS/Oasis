@@ -2,19 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── OASIS Brand Colors (CSS custom properties) ──────────────── */
+/* ── Pechu Brand Colors (CSS custom properties) ──────────────── */
 :root {
-  --oasis-primary: #0D7377;
-  --oasis-primary-dark: #095B5E;
-  --oasis-primary-light: #E6F5F5;
-  --oasis-gold: #D4A843;
-  --oasis-gold-warm: #F5E6C8;
-  --oasis-charcoal: #1A1A2E;
-  --oasis-slate: #4A4A5A;
-  --oasis-sand: #F0EBE3;
-  --oasis-bg: #FAFAF7;
-  --oasis-success: #2D9F5D;
-  --oasis-error: #C44536;
+  --pechu-primary: #0D7377;
+  --pechu-primary-dark: #095B5E;
+  --pechu-primary-light: #E6F5F5;
+  --pechu-gold: #D4A843;
+  --pechu-gold-warm: #F5E6C8;
+  --pechu-charcoal: #1A1A2E;
+  --pechu-slate: #4A4A5A;
+  --pechu-sand: #F0EBE3;
+  --pechu-bg: #FAFAF7;
+  --pechu-success: #2D9F5D;
+  --pechu-error: #C44536;
 }
 
 /* ── Smooth page transitions ────────────────────────────────── */
@@ -26,10 +26,10 @@
   }
 
   body {
-    background-color: var(--oasis-bg);
+    background-color: var(--pechu-bg);
   }
 
-  /* Better focus styles — OASIS teal */
+  /* Better focus styles — Pechu teal */
   *:focus-visible {
     @apply outline-2 outline-offset-2;
     outline-color: rgba(13, 115, 119, 0.4);
@@ -49,8 +49,8 @@
 @layer components {
   .select-styled {
     @apply appearance-none bg-white rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm
-           shadow-sm hover:border-oasis-300
-           focus:border-oasis-500 focus:outline-none focus:ring-2 focus:ring-oasis-500/10
+           shadow-sm hover:border-pechu-300
+           focus:border-pechu-500 focus:outline-none focus:ring-2 focus:ring-pechu-500/10
            transition-all duration-200;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
@@ -61,15 +61,15 @@
   .input-styled {
     @apply w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm
            shadow-sm placeholder:text-gray-400
-           hover:border-oasis-300
-           focus:border-oasis-500 focus:outline-none focus:ring-2 focus:ring-oasis-500/10
+           hover:border-pechu-300
+           focus:border-pechu-500 focus:outline-none focus:ring-2 focus:ring-pechu-500/10
            transition-all duration-200;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-oasis-500 px-5 py-2.5
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-pechu-500 px-5 py-2.5
            text-sm font-medium text-white shadow-sm
-           hover:bg-oasis-600 hover:shadow-md
+           hover:bg-pechu-600 hover:shadow-md
            active:scale-[0.98]
            disabled:opacity-50 disabled:cursor-not-allowed
            transition-all duration-200;

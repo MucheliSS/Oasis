@@ -1,5 +1,5 @@
 """
-OASIS — Study-level analytics endpoint.
+Pechu AI — Study-level analytics endpoint.
 
 Provides aggregate statistics across all agents in a study.
 Uses two aggregated queries (session stats + utterance counts) instead of

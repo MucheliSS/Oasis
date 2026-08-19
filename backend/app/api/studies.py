@@ -1,5 +1,5 @@
 """
-OASIS — Study CRUD endpoints.
+Pechu AI — Study CRUD endpoints.
 """
 
 from uuid import UUID

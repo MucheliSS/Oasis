@@ -1,10 +1,14 @@
 """
-OASIS — Application configuration.
+Pechu AI — Application configuration.
 
 All settings are loaded from environment variables (or .env file).
 """
 
+from typing import Literal
+
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
 
 
 class Settings(BaseSettings):
@@ -15,32 +19,113 @@ class Settings(BaseSettings):
     )
 
     # ── Application ──
-    app_name: str = "OASIS"
+    app_name: str = "Pechu AI"
     app_env: str = "development"
     secret_key: str = "change-me-to-a-random-secret-key"
     debug: bool = True
 
-    # ── PostgreSQL ──
-    postgres_user: str = "oasis"
+    # ── Database ──
+    # PostgreSQL is the default. Set DATABASE_BACKEND=azure_sql to use the
+    # Azure SQL fields below, or provide a complete async DATABASE_URL.
+    database_backend: Literal["postgresql", "azure_sql"] = "postgresql"
+    database_url_override: str = Field(
+        default="",
+        validation_alias=AliasChoices("DATABASE_URL", "database_url_override"),
+    )
+
+    # PostgreSQL
+    postgres_user: str = "pechu"
     postgres_password: str = "change-me"
-    postgres_db: str = "oasis"
+    postgres_db: str = "pechu"
     postgres_host: str = "postgres"
     postgres_port: int = 5432
 
+    # Azure SQL Database (Microsoft ODBC Driver 18)
+    azure_sql_server: str = ""
+    azure_sql_database: str = ""
+    azure_sql_port: int = 1433
+    azure_sql_odbc_driver: str = "ODBC Driver 18 for SQL Server"
+    azure_sql_authentication: str = "ActiveDirectoryMsi"
+    azure_sql_user: str = ""
+    azure_sql_password: str = ""
+    # Disable SQLAlchemy and pyodbc connection pooling by default so the free
+    # serverless database can reach zero sessions and auto-pause.
+    azure_sql_disable_pooling: bool = True
+
     @property
     def database_url(self) -> str:
-        return (
-            f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
-            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
-        )
+        if self.database_url_override:
+            return self.database_url_override
+
+        if self.database_backend == "azure_sql":
+            if not self.azure_sql_server or not self.azure_sql_database:
+                raise ValueError(
+                    "AZURE_SQL_SERVER and AZURE_SQL_DATABASE are required when "
+                    "DATABASE_BACKEND=azure_sql"
+                )
+
+            query = {
+                "driver": self.azure_sql_odbc_driver,
+                "Encrypt": "yes",
+                "TrustServerCertificate": "no",
+                "authentication": self.azure_sql_authentication,
+                "ConnectRetryCount": "5",
+                "ConnectRetryInterval": "10",
+                "LongAsMax": "yes",
+            }
+            return URL.create(
+                "mssql+aioodbc",
+                username=self.azure_sql_user or None,
+                password=self.azure_sql_password or None,
+                host=self.azure_sql_server,
+                port=self.azure_sql_port,
+                database=self.azure_sql_database,
+                query=query,
+            ).render_as_string(hide_password=False)
+
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.postgres_user,
+            password=self.postgres_password,
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        ).render_as_string(hide_password=False)
 
     @property
     def database_url_sync(self) -> str:
         """Synchronous URL for Alembic migrations."""
-        return (
-            f"postgresql://{self.postgres_user}:{self.postgres_password}"
-            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
-        )
+        url = make_url(self.database_url)
+        if url.drivername == "postgresql+asyncpg":
+            url = url.set(drivername="postgresql")
+        elif url.drivername == "mssql+aioodbc":
+            url = url.set(drivername="mssql+pyodbc")
+        return url.render_as_string(hide_password=False)
+
+    @property
+    def database_dialect(self) -> str:
+        return make_url(self.database_url).get_backend_name()
+
+    @property
+    def is_azure_sql(self) -> bool:
+        return self.database_dialect == "mssql"
+
+    # Comma-separated browser origins allowed to call the API in production.
+    # Example: https://pechu.vercel.app,https://interviews.example.org
+    cors_origins: str = ""
+
+    # Canonical public backend origin. This is required when validating Twilio
+    # webhook signatures behind a reverse proxy whose internal URL differs
+    # from the HTTPS URL configured in Twilio.
+    public_base_url: str = ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
     # ── Redis ──
     redis_url: str = "redis://redis:6379/0"
@@ -130,9 +215,9 @@ class Settings(BaseSettings):
     # ── Voice interview audio recording (web widget only) ──
     # Enabled per agent via store_audio. These settings configure where files go.
     audio_storage_backend: str = "local"  # "local" | "s3"
-    audio_storage_local_path: str = "/data/oasis-recordings"
+    audio_storage_local_path: str = "/data/pechu-recordings"
     audio_s3_bucket: str = ""
-    audio_s3_prefix: str = "oasis-recordings"
+    audio_s3_prefix: str = "pechu-recordings"
     audio_s3_region: str = "us-east-1"
     audio_s3_access_key_id: str = ""
     audio_s3_secret_access_key: str = ""

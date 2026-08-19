@@ -1,5 +1,5 @@
 """
-OASIS — Agent model.
+Pechu AI — Agent model.
 
 An Agent is a configured conversational AI interviewer belonging to a Study.
 It holds the prompt, model selection, voice settings, and pipeline type.
@@ -9,10 +9,10 @@ import enum
 import secrets
 import uuid
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Integer, JSON, String, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, Enum, ForeignKey, Integer, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.db_types import json_type, string_type, text_type, uuid_type
 from app.models.base import Base
 
 
@@ -52,7 +52,7 @@ class Agent(Base):
 
     # ── Ownership ──
     study_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("studies.id", ondelete="CASCADE"),
         nullable=False,
     )
@@ -69,9 +69,9 @@ class Agent(Base):
     )
 
     # ── Identity ──
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(string_type(255), nullable=False)
     avatar: Mapped[str | None] = mapped_column(
-        String(50), nullable=True, default="neutral"
+        string_type(50), nullable=True, default="neutral"
     )
     status: Mapped[AgentStatus] = mapped_column(
         Enum(
@@ -84,9 +84,9 @@ class Agent(Base):
     )
 
     # ── Prompt / Behaviour ──
-    system_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    system_prompt: Mapped[str] = mapped_column(text_type(), nullable=False, default="")
     welcome_message: Mapped[str | None] = mapped_column(
-        Text,
+        text_type(),
         nullable=True,
         default="Hello, thank you for participating in this study.",
     )
@@ -104,31 +104,31 @@ class Agent(Base):
 
     # ── LLM ──
     llm_model: Mapped[str] = mapped_column(
-        String(255), nullable=False, default="openai/gpt-5.6-luna"
+        string_type(255), nullable=False, default="openai/gpt-5.6-luna"
     )
 
     # ── STT (Speech-to-Text) ──
     stt_provider: Mapped[str] = mapped_column(
-        String(100), nullable=False, default="openai"
+        string_type(100), nullable=False, default="openai"
     )
-    stt_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    stt_model: Mapped[str | None] = mapped_column(string_type(100), nullable=True)
 
     # ── TTS (Text-to-Speech) ──
     tts_provider: Mapped[str] = mapped_column(
-        String(100), nullable=False, default="openai"
+        string_type(100), nullable=False, default="openai"
     )
-    tts_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    tts_voice: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    tts_model: Mapped[str | None] = mapped_column(string_type(100), nullable=True)
+    tts_voice: Mapped[str | None] = mapped_column(string_type(255), nullable=True)
 
     # ── Turn detection (modular voice only) ──
     # "local" uses the bundled on-device smart-turn model; "remote" routes to
     # the HTTP endpoint configured in SMART_TURN_REMOTE_URL.
     turn_detection: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="local", server_default="local"
+        string_type(20), nullable=False, default="local", server_default="local"
     )
 
     # ── Interview settings ──
-    language: Mapped[str] = mapped_column(String(10), default="en", server_default="en")
+    language: Mapped[str] = mapped_column(string_type(10), default="en", server_default="en")
     max_duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # ── Participant identification ──
@@ -144,23 +144,23 @@ class Agent(Base):
 
     # ── Widget customisation ──
     widget_key: Mapped[str] = mapped_column(
-        String(32),
+        string_type(32),
         unique=True,
         nullable=False,
         default=_generate_widget_key,
     )
-    widget_title: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    widget_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    widget_title: Mapped[str | None] = mapped_column(string_type(255), nullable=True)
+    widget_description: Mapped[str | None] = mapped_column(text_type(), nullable=True)
     widget_primary_color: Mapped[str | None] = mapped_column(
-        String(20), nullable=True, default="#0D7377"
+        string_type(20), nullable=True, default="#0D7377"
     )
     widget_listening_message: Mapped[str | None] = mapped_column(
-        String(255), nullable=True, default="Agent is listening…"
+        string_type(255), nullable=True, default="Agent is listening…"
     )
     # Show a main-question progress bar to participants. Only takes effect in
     # structured interview mode; ignored for free-form agents.
     widget_show_progress: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
+        Boolean, default=False, server_default=false()
     )
 
     # ── Interview mode ──
@@ -174,7 +174,7 @@ class Agent(Base):
         server_default=InterviewMode.FREE_FORM.value,
     )
     interview_guide: Mapped[dict | None] = mapped_column(
-        JSON, nullable=True, default=None
+        json_type(), nullable=True, default=None
     )
 
     # ── Silence handling ──
@@ -182,34 +182,34 @@ class Agent(Base):
         Integer, nullable=True, default=None
     )
     silence_prompt: Mapped[str | None] = mapped_column(
-        Text, nullable=True, default=None
+        text_type(), nullable=True, default=None
     )
 
     # ── Audio recording (voice web interviews) ──
     store_audio: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
+        Boolean, default=False, server_default=false()
     )
 
     # ── Engagement metrics (voice web interviews; observational only) ──
     track_engagement: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
+        Boolean, default=False, server_default=false()
     )
     # Tuning for the engagement scorer/event detector. None → built-in defaults.
     engagement_config: Mapped[dict | None] = mapped_column(
-        JSON, nullable=True, default=None
+        json_type(), nullable=True, default=None
     )
 
     # ── Adaptive behavior (uses engagement signals to adjust the agent) ──
     adaptive_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
+        Boolean, default=False, server_default=false()
     )
     adaptive_policy: Mapped[dict | None] = mapped_column(
-        JSON, nullable=True, default=None
+        json_type(), nullable=True, default=None
     )
 
     # ── Telephony (Twilio) ──
     twilio_phone_number: Mapped[str | None] = mapped_column(
-        String(30), nullable=True
+        string_type(30), nullable=True
     )
 
     # ── Relationships ──
@@ -229,16 +229,19 @@ class ParticipantIdentifier(Base):
     __tablename__ = "participant_identifiers"
 
     agent_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("agents.id", ondelete="CASCADE"),
         nullable=False,
     )
-    identifier: Mapped[str] = mapped_column(String(255), nullable=False)
-    label: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    used: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    identifier: Mapped[str] = mapped_column(string_type(255), nullable=False)
+    label: Mapped[str | None] = mapped_column(string_type(255), nullable=True)
+    used: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("sessions.id", ondelete="SET NULL"),
+        uuid_type(),
+        # No database cascade here: SQL Server rejects the second cascading
+        # path (Agent -> Session -> ParticipantIdentifier). The application
+        # releases participant/session links explicitly.
+        ForeignKey("sessions.id"),
         nullable=True,
     )
 

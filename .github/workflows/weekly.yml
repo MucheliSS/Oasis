@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────
-# OASIS — Scheduled Test Suite (every 3 weeks)
+# Pechu — Scheduled Test Suite (every 3 weeks)
 #
 # Comprehensive test run including:
 # - All unit/integration tests
@@ -27,7 +27,7 @@ env:
   POSTGRES_PASSWORD: test
   POSTGRES_DB: test
   REDIS_URL: redis://localhost:6379/15
-  SECRET_KEY: weekly-test-secret-key
+  SECRET_KEY: weekly-test-secret-key-at-least-32-characters
   AUTH_ENABLED: "false"
   OPENAI_API_KEY: sk-test-fake-weekly-key
   DEEPGRAM_API_KEY: dg-test-fake-weekly-key
@@ -109,15 +109,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install dependencies
         run: |
           cd frontend
-          npm ci || npm install
+          npm ci
 
       - name: Run tests with verbose output
         run: |
@@ -144,10 +144,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Python dependency check
         run: |
@@ -161,7 +161,7 @@ jobs:
       - name: Node dependency check
         run: |
           cd frontend
-          npm ci || npm install
+          npm ci
           npm audit --production 2>&1 || echo "Node dependency vulnerabilities found"
         continue-on-error: true
 

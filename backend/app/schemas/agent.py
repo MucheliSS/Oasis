@@ -1,5 +1,5 @@
 """
-OASIS — Pydantic schemas for Agent CRUD.
+Pechu AI — Pydantic schemas for Agent CRUD.
 """
 
 from datetime import datetime

@@ -10,6 +10,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
+from app.db_types import string_type
+
 revision: str = "d4e5f6a7b8c9"
 down_revision: Union[str, None] = "c9a17bd5b3a1"
 branch_labels: Union[str, Sequence[str], None] = None
@@ -23,7 +25,7 @@ def upgrade() -> None:
             "store_audio",
             sa.Boolean(),
             nullable=False,
-            server_default=sa.text("false"),
+            server_default=sa.false(),
         ),
     )
     op.add_column(
@@ -32,18 +34,18 @@ def upgrade() -> None:
             "audio_recording_enabled",
             sa.Boolean(),
             nullable=False,
-            server_default=sa.text("false"),
+            server_default=sa.false(),
         ),
     )
     op.add_column(
         "sessions",
-        sa.Column("audio_storage_uri", sa.String(1024), nullable=True),
+        sa.Column("audio_storage_uri", string_type(1024), nullable=True),
     )
     op.add_column(
         "sessions",
         sa.Column(
             "audio_recording_status",
-            sa.String(32),
+            string_type(32),
             nullable=False,
             server_default="none",
         ),

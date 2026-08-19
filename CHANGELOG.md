@@ -1,8 +1,23 @@
 # Changelog
 
-All notable changes to OASIS are tracked here. The format follows
+Entries before the Pechu AI fork preserve the upstream OASIS project history and attribution. Pechu AI changes are recorded from 19 August 2026 onward. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with date-based
 sections, versions are added retroactively when a release is cut.
+
+## 2026-08-19 — Pechu AI fork
+
+### Added
+
+- Pechu AI visual identity and customer-facing copy.
+- Vercel frontend deployment configuration and an Azure Container Apps Bicep template.
+- Azure SQL dialect support, managed-identity configuration, and migration guidance.
+- Dependency-aware readiness, process liveness, browser WebSocket-origin checks, short-lived monitor tickets, and Twilio signature validation.
+
+### Changed
+
+- Documented the verified frontend-only deployment separately from the pending Azure backend connection.
+- Moved fresh runtime namespaces to Pechu while retaining explicit read compatibility for legacy authentication, Redis, audio-storage, installer, and volume identifiers.
+- Updated CI, installer, updater, architecture, deployment, and research-governance documentation.
 
 ## 2026-07-11
 

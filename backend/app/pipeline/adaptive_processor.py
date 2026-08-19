@@ -1,5 +1,5 @@
 """
-OASIS — Adaptive behavior processor (modular voice pipeline).
+Pechu AI — Adaptive behavior processor (modular voice pipeline).
 
 Reads the per-turn engagement signals written by ``EngagementProcessor`` and,
 when the agent has an adaptive policy, takes at most one prompt action and one

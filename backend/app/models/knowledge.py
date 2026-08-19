@@ -1,5 +1,5 @@
 """
-OASIS — Knowledge Base models for RAG.
+Pechu AI — Knowledge Base models for RAG.
 
 A KnowledgeDocument represents a file/text uploaded by the researcher
 to provide study context to the AI agent.
@@ -10,11 +10,10 @@ for similarity search during interviews.
 
 import uuid
 
-from pgvector.sqlalchemy import Vector
-from sqlalchemy import ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Mapped, backref, mapped_column, relationship
 
+from app.db_types import PortableVector, string_type, text_type, uuid_type
 from app.models.base import Base
 
 # OpenAI text-embedding-3-small produces 1536-dimensional vectors
@@ -28,15 +27,15 @@ class KnowledgeDocument(Base):
 
     # ── Ownership ──
     study_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("studies.id", ondelete="CASCADE"),
         nullable=False,
     )
 
     # ── Metadata ──
-    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    title: Mapped[str] = mapped_column(string_type(500), nullable=False)
     source_type: Mapped[str] = mapped_column(
-        String(50), nullable=False, default="text"
+        string_type(50), nullable=False, default="text"
     )  # "text", "file", "url"
     content_length: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -61,17 +60,17 @@ class KnowledgeChunk(Base):
 
     # ── Ownership ──
     document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("knowledge_documents.id", ondelete="CASCADE"),
         nullable=False,
     )
 
     # ── Content ──
-    content: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(text_type(), nullable=False)
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
 
     # ── Vector embedding (1536 dimensions for text-embedding-3-small) ──
-    embedding = mapped_column(Vector(EMBEDDING_DIMENSIONS), nullable=True)
+    embedding = mapped_column(PortableVector(EMBEDDING_DIMENSIONS), nullable=True)
 
     # ── Relationships ──
     document = relationship("KnowledgeDocument", back_populates="chunks")

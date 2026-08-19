@@ -1,5 +1,5 @@
 """
-Curated provider/model catalog for OASIS.
+Curated provider/model catalog for Pechu AI.
 
 Single source of truth for dashboard options, API validation, and runtime routing.
 """

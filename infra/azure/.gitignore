@@ -1,0 +1,4 @@
+# Local deployment parameters may contain resource names or secret references.
+*.local.bicepparam
+*.parameters.json
+what-if.*

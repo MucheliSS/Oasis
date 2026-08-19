@@ -9,6 +9,8 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from app.db_types import json_type
+
 
 # revision identifiers, used by Alembic.
 revision: str = 'a1c2d3e4f5g6'
@@ -36,7 +38,7 @@ def upgrade() -> None:
     )
     op.add_column(
         'agents',
-        sa.Column('interview_guide', sa.JSON, nullable=True),
+        sa.Column('interview_guide', json_type(), nullable=True),
     )
 
 

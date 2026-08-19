@@ -4,6 +4,7 @@ import {
   agents,
   participants,
   settingsApi,
+  absoluteApiUrl,
   isValidWidgetHexColor,
   DEFAULT_ENGAGEMENT_CONFIG,
   DEFAULT_ENGAGEMENT_CONFIG_TEXT,
@@ -2958,10 +2959,10 @@ export default function AgentFormPage() {
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="text-xs font-mono text-gray-700 bg-white rounded-lg border border-gray-200 px-3 py-1.5 select-all flex-1 truncate">
-                    {`${window.location.origin}/api/twilio/voice/${existing.id}`}
+                    {absoluteApiUrl(`/twilio/voice/${existing.id}`)}
                   </code>
                   <CopyButton
-                    text={`${window.location.origin}/api/twilio/voice/${existing.id}`}
+                    text={absoluteApiUrl(`/twilio/voice/${existing.id}`)}
                     onCopied={showToast}
                     toastMessage="Webhook URL copied!"
                     size="md"

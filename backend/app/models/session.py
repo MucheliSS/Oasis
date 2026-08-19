@@ -1,5 +1,5 @@
 """
-OASIS — Session and TranscriptEntry models.
+Pechu AI — Session and TranscriptEntry models.
 
 A Session represents a single interview between a participant and an agent.
 TranscriptEntry holds each diarized (user/agent) utterance within that session.
@@ -9,11 +9,11 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func, select
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, backref, mapped_column, relationship
 
+from app.db_types import string_type, text_type, uuid_type
 from app.models.base import Base
 
 
@@ -42,7 +42,7 @@ class Session(Base):
 
     # ── Ownership ──
     agent_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("agents.id", ondelete="CASCADE"),
         nullable=False,
     )
@@ -66,22 +66,22 @@ class Session(Base):
     )
 
     # ── Participant metadata ──
-    participant_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    participant_id: Mapped[str | None] = mapped_column(string_type(255), nullable=True)
 
     # ── Audio recording (voice web interviews) ──
     audio_recording_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
+        Boolean, default=False, server_default=false()
     )
-    audio_storage_uri: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    audio_storage_uri: Mapped[str | None] = mapped_column(string_type(1024), nullable=True)
     audio_recording_status: Mapped[str] = mapped_column(
-        String(32),
+        string_type(32),
         default=AudioRecordingStatus.NONE.value,
         server_default=AudioRecordingStatus.NONE.value,
     )
 
     # ── Adaptive behavior (set at session start when live) ──
     adaptive_active: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
+        Boolean, default=False, server_default=false()
     )
 
     # ── Relationships ──
@@ -120,7 +120,7 @@ class TranscriptEntry(Base):
 
     # ── Ownership ──
     session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        uuid_type(),
         ForeignKey("sessions.id", ondelete="CASCADE"),
         nullable=False,
     )
@@ -134,7 +134,7 @@ class TranscriptEntry(Base):
         ),
         nullable=False,
     )
-    content: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(text_type(), nullable=False)
 
     # ── Ordering ──
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
